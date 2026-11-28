@@ -3,8 +3,8 @@
   "description": "The neuroschema view files this site copies from nemar-cli's shared/contract/neuroschema/views/, byte for byte: each file's path there, its copy here, its size and its SHA-256, with the neuroschema release they come from.",
   "generated_by": "scripts/copy-quality-views-vocabulary.mjs",
   "note": "Do not hand-edit; rerun the script against nemar-cli.",
-  "neuroschema_version": "0.6.1",
-  "source_commit": "86f28d186ade3bad5250e112812f79a5133f9f36",
+  "neuroschema_version": "0.7.0",
+  "source_commit": "c3ea2c066e7045f8074e3d2644ff543501c2b06e",
   "files": [
     {
       "path": "montages/GSN-HydroCel-128.json",

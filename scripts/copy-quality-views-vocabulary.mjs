@@ -21,11 +21,26 @@
  * `src/lib/quality-views/vocabulary/pin.json` with neuroschema's version and commit, which
  * test/quality-views-vocabulary-drift.test.ts holds against the copies and against nemar-cli.
  *
- * With --check nothing is written: the copies and the pin are rebuilt in memory and compared with
+ * A second source root, the quality contract nemar-cli authors in `shared/contract/quality/`
+ * (nemar-cli ADR 0146; website ADR 0035 decision 2's rule; website#625), is copied by the same run
+ * from the same checkout, against its own `SHA256SUMS.json` (format `nemar.contract-files.v1`):
+ *
+ *   quality/inventory.json  ->  src/lib/quality/vocabulary/inventory.json   (server bundle only)
+ *   quality/copy.json       ->  src/lib/quality/vocabulary/copy.json        (server bundle only)
+ *
+ * `inventory.schema.json` is listed there and deliberately not copied (the page checks the
+ * inventory with a hand guard, `readInventory`); any other file the quality list names is refused,
+ * as an unplaceable views entry is. The copies are listed in `src/lib/quality/vocabulary/pin.json`
+ * with, for information only, the nemar-cli commit they were copied from; the drift test
+ * (test/quality-contract-drift.test.ts) compares digests, never that commit.
+ *
+ * With --check nothing is written: the copies and both pins are rebuilt in memory and compared with
  * what is on disk (every file, and no file more or less); each difference is printed, and the exit
- * code is 1 on any.
+ * code is 1 on any. The quality pin's informational commit is taken from the pin on disk, so a
+ * later unrelated nemar-cli commit does not fail the check.
  */
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -43,6 +58,16 @@ if (!NEMAR_CLI_DIR) {
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "..");
 const VIEWS = join(resolve(NEMAR_CLI_DIR), "shared", "contract", "neuroschema", "views");
+const QUALITY = join(resolve(NEMAR_CLI_DIR), "shared", "contract", "quality");
+const QUALITY_DIR = "src/lib/quality/vocabulary";
+const QUALITY_PIN_PATH = `${QUALITY_DIR}/pin.json`;
+/** The quality contract files this site copies, and where to. */
+const QUALITY_COPIED = {
+  "inventory.json": `${QUALITY_DIR}/inventory.json`,
+  "copy.json": `${QUALITY_DIR}/copy.json`,
+};
+/** Listed by nemar-cli and deliberately not copied: the page uses a hand guard instead. */
+const QUALITY_NOT_COPIED = new Set(["inventory.schema.json"]);
 const VOCABULARY_DIR = "src/lib/quality-views/vocabulary";
 const MONTAGES_DIR = `${VOCABULARY_DIR}/montages`;
 const VECTORS_DIR = "test/fixtures/quality-views/vectors";
@@ -127,11 +152,78 @@ const pin = {
 };
 outputs.set(PIN_PATH, Buffer.from(`${JSON.stringify(pin, null, 2)}\n`));
 
+// ── The quality contract (second root) ──────────────────────────────────
+
+const qualitySumsPath = join(QUALITY, "SHA256SUMS.json");
+if (!existsSync(qualitySumsPath)) {
+  fail(
+    `${qualitySumsPath} does not exist: this nemar-cli has no quality contract (nemar-cli epic #2524).`,
+  );
+}
+const qualitySums = JSON.parse(readFileSync(qualitySumsPath, "utf8"));
+if (qualitySums.format !== "nemar.contract-files.v1") {
+  fail(`${qualitySumsPath}: unknown format ${qualitySums.format}`);
+}
+const refused = qualitySums.files
+  .map((entry) => entry.path)
+  .filter((path) => !Object.hasOwn(QUALITY_COPIED, path) && !QUALITY_NOT_COPIED.has(path));
+if (refused.length > 0) {
+  fail(
+    `nemar-cli's quality contract lists files the copy rule does not place: ${refused.join(", ")}. Widen the rule here and in test/quality-contract-drift.test.ts.`,
+  );
+}
+const qualityFiles = [];
+for (const entry of qualitySums.files) {
+  if (!Object.hasOwn(QUALITY_COPIED, entry.path)) continue;
+  const copy = QUALITY_COPIED[entry.path];
+  const bytes = readFileSync(join(QUALITY, entry.path));
+  const digest = sha256(bytes);
+  if (bytes.length !== entry.size || digest !== entry.sha256) {
+    fail(
+      `quality/${entry.path}: ${bytes.length} bytes, sha256 ${digest}; nemar-cli's SHA256SUMS.json says ${entry.size} bytes, ${entry.sha256}. Refusing to copy.`,
+    );
+  }
+  qualityFiles.push({ path: entry.path, copy, size: entry.size, sha256: entry.sha256 });
+  outputs.set(copy, bytes);
+}
+for (const path of Object.keys(QUALITY_COPIED)) {
+  if (!qualityFiles.some((file) => file.path === path))
+    fail(`nemar-cli's quality contract lists no ${path}.`);
+}
+qualityFiles.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+
+/** The nemar-cli commit, for information only: --check keeps the one recorded on disk. */
+function copiedFromCommit() {
+  if (check && existsSync(join(repo, QUALITY_PIN_PATH))) {
+    return JSON.parse(readFileSync(join(repo, QUALITY_PIN_PATH), "utf8")).copied_from_commit;
+  }
+  try {
+    return execFileSync("git", ["-C", resolve(NEMAR_CLI_DIR), "rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+const qualityPin = {
+  format: "nemar.website-vendored-quality.v1",
+  description:
+    "The quality contract files this site copies from nemar-cli's shared/contract/quality/, byte for byte: each file's path there, its copy here, its size and its SHA-256.",
+  generated_by: "scripts/copy-quality-views-vocabulary.mjs",
+  note: "Do not hand-edit; rerun the script against nemar-cli. copied_from_commit is informational: the drift test compares digests, never the commit.",
+  item_set_version: qualitySums.item_set_version,
+  neuroschema_version: qualitySums.neuroschema_version,
+  copied_from_commit: copiedFromCommit(),
+  files: qualityFiles,
+};
+outputs.set(QUALITY_PIN_PATH, Buffer.from(`${JSON.stringify(qualityPin, null, 2)}\n`));
+
 /** Every entry now under the copy directories, as repository paths (the montages folder itself is
  *  not an entry: its files are). */
 function present() {
   const found = [];
-  for (const dir of [VOCABULARY_DIR, MONTAGES_DIR, VECTORS_DIR]) {
+  for (const dir of [VOCABULARY_DIR, MONTAGES_DIR, VECTORS_DIR, QUALITY_DIR]) {
     if (!existsSync(join(repo, dir))) continue;
     for (const name of readdirSync(join(repo, dir))) {
       const path = `${dir}/${name}`;
@@ -152,7 +244,7 @@ if (check) {
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
   console.log(
-    `quality-views vocabulary matches nemar-cli (neuroschema ${pin.neuroschema_version}).`,
+    `quality-views vocabulary and quality contract match nemar-cli (neuroschema ${pin.neuroschema_version}, item set ${qualityPin.item_set_version}).`,
   );
   process.exit(0);
 }
@@ -165,5 +257,5 @@ for (const [path, bytes] of outputs) {
   writeFileSync(join(repo, path), bytes);
 }
 console.log(
-  `Copied ${files.length} files from neuroschema ${pin.neuroschema_version} (${pin.source_commit.slice(0, 8)}).`,
+  `Copied ${files.length} files from neuroschema ${pin.neuroschema_version} (${pin.source_commit.slice(0, 8)}) and ${qualityFiles.length} quality contract files (item set ${qualityPin.item_set_version}).`,
 );
