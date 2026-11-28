@@ -14,8 +14,10 @@ const NBSP = " ";
 export function displayNumber(element: InventoryElement, value: number): string {
   const scaled = value * (element.display_scale ?? 1);
   const text = scaled.toFixed(element.display_precision ?? 0);
-  // Never print a negative zero.
-  return /^-0(\.0*)?$/.test(text) ? text.slice(1) : text;
+  // Never print a negative zero; a negative value takes the minus sign (U+2212), never a hyphen,
+  // so it reads apart from the en dash of a range.
+  if (/^-0(\.0*)?$/.test(text)) return text.slice(1);
+  return text.startsWith("-") ? `\u2212${text.slice(1)}` : text;
 }
 
 /** A stored value with its unit, on one line. */
