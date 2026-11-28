@@ -99,3 +99,18 @@ Four of them are expensive to undo once panels, exports and the signal viewer re
 - **Exports are code loaded on request, outside the first-screen budget** (the owner's ruling of 2026-11-26). A view's Export toggle loads the export's two chunks (the controls, and the images: PNG and SVG) only when a visitor opens it. Each is a lazy root and is gated at 30 KB with what it imports statically, as every lazy root is. The size check fails a build where either loads with a first screen. What a tab holds once a view's export is open (about 33 to 35 KB) is printed and not gated.
 - **The permalink names the canonical site.** An export's permalink is `https://nemar.org/dataset/<id>?v=<version>#quality/<recording>/<key>` (the live-views plan's C14), taken from the site's configured public address (`MARKETING_BASE_URL`), whatever host serves the page. Only local development, a loopback host, writes the page's own origin.
 - **Computed views are exportable.** A view drawn in the browser from the serving copy (activations) exports the drawn window as PNG, with the window's start and length beside the digest, kind and permalink, and its verified input files as exact bytes.
+
+## Update — 2026-11-28
+
+**The W6 addendum's "Where it lives" is superseded in part by nemar-cli ADR 0146 (quality axes).**
+
+- Dataset-level quality is the dataset page's Data quality tab, always rendered and drawn from
+  nemar-cli's quality inventory and its copy (`shared/contract/quality/inventory.json` and
+  `copy.json`), copied by digest under decision 2's rule into `src/lib/quality/vocabulary/` and
+  pinned in its own `pin.json` (test/quality-contract-drift.test.ts). Every declared element of
+  the dataset's modalities is shown in its state; a panel without data keeps its layout, grayed,
+  with one banner (website#625).
+- File-level quality moves into the signal viewer in phases 3 to 6 of the quality-axes epic
+  (nemarOrg/nemar-cli#2524). The Recording quality tab described in the W6 addendum stays until
+  phase 6 retires it.
+- Decisions 1 to 7 stand.
