@@ -1,0 +1,33 @@
+---
+/**
+ * The dataset page's Data quality tab (website#625; nemar-cli ADR 0146; website ADR 0035): every
+ * element the quality inventory declares for the dataset's modalities, in its state, drawn on the
+ * server from `evaluateQuality`'s page by `dataQualityTree` and printed with `toHtml`, which escapes
+ * every stored text. Always rendered: a panel without data keeps its layout, grayed, with one banner.
+ *
+ * The inventory and the copy stay on the server; the only client code is the (i) tips' Escape key
+ * (`info-tip-client.ts`). The embed route never reaches this component
+ * (test/quality-summary-pages.test.ts).
+ */
+import "../../styles/quality-views.css";
+import "../../styles/data-quality.css";
+import { toHtml } from "../../lib/quality-views/tree";
+import type { QualityPage } from "../../lib/quality/axes";
+import { dataQualityTree } from "../../lib/quality/render/tab";
+
+interface Props {
+  page: QualityPage;
+  /** A prefix for the ids of the tab's elements, unique on the page. */
+  idPrefix: string;
+}
+
+const { page, idPrefix } = Astro.props;
+---
+
+<Fragment set:html={toHtml(dataQualityTree(page, idPrefix))} />
+
+<script>
+  import { bindInfoTips } from "../../lib/quality/info-tip-client";
+
+  bindInfoTips(document);
+</script>

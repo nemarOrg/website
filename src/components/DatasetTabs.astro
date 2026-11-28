@@ -1,13 +1,13 @@
 ---
-import type { QualitySummary } from "../lib/quality-views/dataset-summary";
-import DatasetQualitySummary from "./quality/DatasetQualitySummary.astro";
+import type { QualityPage } from "../lib/quality/axes";
+import DataQualityTab from "./quality/DataQualityTab.astro";
 
 /**
  * Tabbed summary on the dataset detail page. Demographics is the primary
  * tab (eager client hydration from participants.tsv); Data quality is the
- * dataset quality summary drawn on the server (DatasetQualitySummary, phase
- * W5 of website#588), present only when the page has a summary to show or a
- * sentence saying why one is not shown.
+ * tab drawn on the server from the quality inventory (DataQualityTab,
+ * website#625), always present: every declared element in its state, a
+ * panel without data grayed in its full layout with one banner.
  *
  * Both tabs render server-side as static markup; only the demographics
  * panel hydrates client-side. The tabs themselves switch via a tiny
@@ -22,14 +22,13 @@ import QualityPanel from "./quality/QualityPanel.astro";
 interface Props {
   datasetId: string;
   version: string | null;
-  /** The dataset quality summary as `readQualitySummary` read it; no tab when it shows nothing. */
-  quality?: QualitySummary;
+  /** The Data quality tab as `evaluateQuality` built it; the tab always renders. */
+  quality: QualityPage;
   /** The per-recording quality panel's recipe and data plane (website W6), or null for none. */
   recordingQuality?: { recipe: string; dataBase: string } | null;
 }
 
 const { datasetId, version, quality, recordingQuality = null } = Astro.props;
-const showQuality = quality !== undefined && quality.kind !== "none";
 // Per-dataset id prefix so multiple instances of this component on the
 // same page wouldn't collide on hardcoded tab/panel ids. Today only one
 // is rendered, but the tablist click + keydown handlers are document-
@@ -43,11 +42,9 @@ const idp = `dt-${datasetId}`;
     <button class="dtabs__tab" role="tab" id={`${idp}-tab-demo`} aria-controls={`${idp}-panel-demo`} aria-selected="true" tabindex="0" type="button">
       Demographics
     </button>
-    {showQuality && (
-      <button class="dtabs__tab" role="tab" id={`${idp}-tab-qa`} aria-controls={`${idp}-panel-qa`} aria-selected="false" tabindex="-1" type="button">
-        Data quality
-      </button>
-    )}
+    <button class="dtabs__tab" role="tab" id={`${idp}-tab-qa`} aria-controls={`${idp}-panel-qa`} aria-selected="false" tabindex="-1" type="button">
+      Data quality
+    </button>
     {recordingQuality && version && (
       <button class="dtabs__tab" role="tab" id={`${idp}-tab-rq`} aria-controls={`${idp}-panel-rq`} aria-selected="false" tabindex="-1" type="button" data-quality-tab data-hash-prefix={QUALITY_HASH_PREFIX}>
         Recording quality
@@ -68,11 +65,9 @@ const idp = `dt-${datasetId}`;
     <p class="dtabs__skeleton">Loading demographics…</p>
   </div>
 
-  {showQuality && (
-    <div class="dtabs__panel" role="tabpanel" id={`${idp}-panel-qa`} aria-labelledby={`${idp}-tab-qa`} tabindex="0" hidden>
-      <DatasetQualitySummary summary={quality!} idPrefix={`${idp}-qs`} />
-    </div>
-  )}
+  <div class="dtabs__panel" role="tabpanel" id={`${idp}-panel-qa`} aria-labelledby={`${idp}-tab-qa`} tabindex="0" hidden>
+    <DataQualityTab page={quality} idPrefix={`${idp}-dq`} />
+  </div>
 
   {recordingQuality && version && (
     <div class="dtabs__panel" role="tabpanel" id={`${idp}-panel-rq`} aria-labelledby={`${idp}-tab-rq`} hidden>
