@@ -419,8 +419,20 @@ describe("banners", () => {
     expect(page.annotation.banner?.state).toBe("not_processed");
     const unsupported = page.annotation.elements.filter((r) => r.state === "not_supported");
     expect(unsupported.length).toBeGreaterThan(0);
-    for (const r of unsupported)
-      expect(r.sentence).toBe("Not supported for EEG yet. This is not a pending run.");
+    // These rungs have no checker for any datatype: the sentence names none.
+    for (const r of unsupported) {
+      expect(r.element.supported_for).toEqual([]);
+      expect(r.sentence).toBe("Not supported yet. This is not a pending run.");
+    }
+  });
+
+  it("an element supported for other datatypes names the dataset's", () => {
+    const page = evaluateQuality(inputOf("spread", { modalities: ["NIRS"] }));
+    const r = page.metadata.elements.find((x) => x.element.id === "metadata.channel_consistency");
+    expect(r?.element.supported_for.length).toBeGreaterThan(0);
+    expect(r?.state).toBe("not_supported");
+    expect(page.metadata.banner?.state).not.toBe("not_supported");
+    expect(r?.sentence).toBe("Not supported for NIRS yet. This is not a pending run.");
   });
 
   it("a tie goes by precedence", () => {
@@ -517,9 +529,8 @@ describe("preconditions", () => {
       integrity: { dataComplete: 0, bytesPresent: 1024, fileSize: 4096 },
     });
     expect([incomplete.state, incomplete.value]).toEqual(["measured", "absent"]);
-    // No sentence until the copy has one for bytes (nemar-cli#2545): never sizes in a sentence
-    // about file counts, never a bare word as a sentence.
-    expect(incomplete.sentence).toBeNull();
+    // The copy's sentence for bytes: the catalog stores bytes, never file counts.
+    expect(incomplete.sentence).toBe("1.00 KB of 4.00 KB of data are present.");
     const unknownSizes = integrity({
       integrity: { dataComplete: 0, bytesPresent: null, fileSize: null },
     });
