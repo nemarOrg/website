@@ -248,11 +248,13 @@
 
 /* ── The (i) tip (WCAG 1.4.13: hover and focus, stays while hovered, Escape closes) ── */
 
+/* A name and its (i) stay together on one line. */
 .dq .dq-name {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   min-inline-size: 0;
+  white-space: nowrap;
 }
 .dq .dq-tipwrap {
   position: relative;
@@ -316,7 +318,7 @@
   gap: 2px;
 }
 .dq .dq-tipwrap:hover .dq-tip,
-.dq .dq-i:focus-visible + .dq-tip {
+.dq .dq-i:focus + .dq-tip {
   display: flex;
 }
 .dq .dq-i[data-dismissed] + .dq-tip {
@@ -337,8 +339,8 @@
   gap: var(--space-4);
 }
 .dq .dq-donut {
-  inline-size: 72px;
-  block-size: 72px;
+  inline-size: 76px;
+  block-size: 76px;
   flex: none;
 }
 .dq .dq-track {
@@ -367,14 +369,32 @@
   stroke: var(--color-warning);
   background: var(--color-warning);
 }
-.dq .dq-donut-center {
-  fill: var(--color-fg);
-  font-size: 9px;
-  font-weight: var(--fw-semibold, 600);
+.dq .dq-donut-wrap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
 }
-.dq .dq-donut-sub {
-  fill: var(--color-fg-muted);
-  font-size: 4.5px;
+.dq .dq-donut-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.dq .dq-donut-label b {
+  font-size: var(--fs-base);
+  color: var(--color-fg);
+}
+.dq .dq-donut-label small {
+  font-size: var(--fs-xs);
+  color: var(--color-fg-muted);
+}
+.dq-grey .dq-donut-label b {
+  color: var(--color-fg-subtle);
 }
 .dq .dq-legend {
   list-style: none;
@@ -427,20 +447,21 @@
 }
 .dq .dq-ringcell {
   display: grid;
-  grid-template-rows: 64px 3.6em 1.4em 1.4em 1.4em;
+  grid-template-rows: 64px 24px 1.4em 1.4em 1.4em;
   row-gap: 2px;
   justify-items: center;
   align-items: start;
   text-align: center;
   min-inline-size: 0;
 }
-.dq .dq-ringcell--row {
-  grid-template-rows: 64px 3.6em 1.4em 1.4em 1.4em;
-  align-items: center;
-}
-.dq .dq-ringcell--row .dq-spark {
-  max-inline-size: 100%;
-  block-size: auto;
+.dq .dq-ring-alt {
+  inline-size: 64px;
+  block-size: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-bg-subtle);
+  font-size: var(--fs-base);
 }
 .dq .dq-ring {
   inline-size: 64px;
@@ -448,15 +469,8 @@
 }
 .dq .dq-ring-name {
   font-weight: var(--fw-medium);
-  text-wrap: balance;
-  line-height: 1.35;
-  align-self: start;
-}
-.dq .dq-ring-name .dq-name {
-  display: inline;
-}
-.dq .dq-ring-name .dq-tipwrap {
-  vertical-align: middle;
+  align-self: center;
+  max-inline-size: 100%;
 }
 .dq .dq-ring-line {
   color: var(--color-fg-muted);
@@ -564,7 +578,8 @@
 }
 .dq .dq-msum {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  /* One value column for every row, so the histograms line up and share one width. */
+  grid-template-columns: minmax(0, 1fr) 10.5rem;
   align-items: center;
   gap: var(--space-2);
   min-block-size: 24px;
@@ -665,10 +680,8 @@
 .dq-grey .dq-tile {
   background: color-mix(in srgb, var(--q-placeholder-track) 55%, var(--color-bg-elevated));
 }
-.dq-grey .dq-num,
-.dq-grey .dq-donut-center {
+.dq-grey .dq-num {
   color: var(--color-fg-subtle);
-  fill: var(--color-fg-subtle);
 }
 .dq-grey--not_supported .dq-tile {
   outline: 1px dotted var(--q-placeholder);
@@ -686,20 +699,20 @@
 
 /* ── Narrow widths ───────────────────────────────────────────────────── */
 
-/* The page's main column (about 760 px of tab): v3's row 1 rebalanced so three rings fit. */
+/* The page's main column (about 760 px of tab): v3's narrow layout, tiles in pairs. Coverage and
+   Line noise share the first row; Typical recording takes the full width under them, so its three
+   names fit on one line each. */
 @container dq (max-width: 1000px) {
+  .dq .dq-c3,
   .dq .dq-c4 {
-    grid-column: span 3;
-  }
-  .dq .dq-c5 {
     grid-column: span 6;
   }
-  .dq .dq-coverage {
-    gap: var(--space-3);
+  .dq .dq-c5 {
+    grid-column: 1 / -1;
+    order: 1;
   }
-  .dq .dq-donut {
-    inline-size: 60px;
-    block-size: 60px;
+  .dq .dq-c12 {
+    order: 2;
   }
 }
 @container dq (min-width: 1001px) {
@@ -752,7 +765,8 @@
     text-align: start;
     column-gap: var(--space-3);
   }
-  .dq .dq-ringcell > svg {
+  .dq .dq-ringcell > svg,
+  .dq .dq-ringcell > .dq-ring-alt {
     grid-row: 1 / span 4;
   }
 }
@@ -790,15 +804,31 @@
   white-space: normal;
   text-align: start;
 }
-.dq .dq-msum--static {
-  grid-template-columns: minmax(3rem, 1fr) fit-content(65%);
+
+/* A tile's or panel's state sentences, each said once under its rows. */
+.dq .dq-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-xs);
+}
+.dq .dq-notes .dq-word,
+.dq .dq-banner span,
+.dq .dq-pre-sentence {
+  text-wrap: pretty;
 }
 
-/* A metric row's own note: the sentence of a state the banner does not say, under the row. */
-.dq .dq-mnote {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: var(--fs-xs);
+/* D4's histograms fill their column. */
+.dq .dq-spark--fill {
+  inline-size: 100%;
+  block-size: 22px;
+}
+.dq .dq-spark--fill line,
+.dq .dq-spark--fill rect {
+  vector-effect: non-scaling-stroke;
 }
 
 /* In a narrow Coverage tile the legend falls under the donut rather than wrapping its words. */
