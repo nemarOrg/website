@@ -99,7 +99,7 @@ describe("DatasetTabs and the tab's renderers", () => {
     expect(page).toMatch(/quality=\{quality\}/);
   });
 
-  it("spells no sentence: no string literal of four or more words", () => {
+  it("spells no sentence: no string or template literal of four or more words", () => {
     const files = [
       "src/components/DatasetTabs.astro",
       "src/components/quality/DataQualityTab.astro",
@@ -112,7 +112,14 @@ describe("DatasetTabs and the tab's renderers", () => {
         .split("\n")
         .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
         .join("\n");
-      const literals = [...code.matchAll(/"([^"\n]*)"/g)].map((m) => m[1]);
+      const literals = [
+        ...[...code.matchAll(/"([^"\n]*)"/g)].map((m) => m[1]),
+        // A template literal's own words, its interpolations left out. DatasetTabs' demographics
+        // script (not quality) keeps its own sentences, so its template literals are not read.
+        ...(file === "src/components/DatasetTabs.astro"
+          ? []
+          : [...code.matchAll(/`([^`]*)`/g)].map((m) => m[1].replace(/\$\{[^}]*\}/g, " "))),
+      ];
       for (const text of literals) {
         const words = text.split(/\s+/).filter((token) => /[A-Za-z]{2,}/.test(token));
         expect(words.length, `${file}: "${text}"`).toBeLessThan(4);
