@@ -1,14 +1,15 @@
 /**
- * The dataset quality summary (`dataset-summary.ts`, drawn by DatasetQualitySummary.astro), over
+ * The dataset quality summary (`dataset-summary.ts`, read and checked here; drawn by the Data quality
+ * tab, test/quality-render.test.ts), over
  * fixtures captured from nemar-cli's real metadata route and checks
  * (`scripts/capture-quality-summary-fixtures.mjs`):
  *
  * - the guard reproduces Ajv's verdict and the backend's writer rule on every captured document;
  * - a summary shows only for a dataset the backend serves one for, and the page's own gate holds
  *   when a document does not say it is not anonymous;
- * - a summary refused by a check draws nothing, and says why in one sentence;
- * - every number printed is a stored value's text, and the counts are the stored counts;
- * - each histogram's text alternative names every bar, and the tree is accessible.
+ * - a summary refused by a check is one sentence saying why;
+ * - every number a metric's figure prints is a stored value's text;
+ * - each histogram's text alternative names every bar, and the figures are accessible.
  */
 
 import { describe, expect, it } from "vitest";
@@ -20,12 +21,12 @@ import {
 import {
   type QualitySummary,
   SUMMARY_SENTENCES,
+  metricFigure,
   metricLabel,
   readQualitySummary,
-  summaryTree,
 } from "../src/lib/quality-views/dataset-summary";
 import { numberText } from "../src/lib/quality-views/read";
-import { type Child, type Element, textOf, toHtml, walk } from "../src/lib/quality-views/tree";
+import { type Child, type Element, h, textOf, toHtml, walk } from "../src/lib/quality-views/tree";
 import { nodeFs, repoPath } from "./node";
 
 const fs = await nodeFs();
@@ -128,7 +129,6 @@ describe("which datasets show a summary", () => {
       expect(documentOf(name).extensions).not.toHaveProperty("dataQuality");
       const summary = summaryOf(name);
       expect(summary).toEqual({ kind: "none" });
-      expect(summaryTree(summary, "q")).toBeNull();
     },
   );
 
@@ -278,16 +278,13 @@ describe("a refused summary", () => {
     expect(writerRuleBroken(e as DatasetRecipeSummary)).toBe("observed_range_mismatch");
   });
 
-  it.each(refusals)("%s: draws nothing and says why in one sentence", (_name, word, change) => {
+  it.each(refusals)("%s: says why in one sentence", (_name, word, change) => {
     const doc = documentOf("spread");
     change(doc);
     const summary = readQualitySummary(doc, doc.dataset_id);
     expect(summary.kind === "refused" && summary.word).toBe(word);
-    const tree = summaryTree(summary, "q")!;
-    const elements = [...walk(tree)];
-    expect(elements.map((e) => e.tag)).toEqual(["div", "p"]);
-    const sentence = textOf(tree);
-    expect(sentence).toBe(summary.kind === "refused" ? summary.sentence : "");
+    const sentence = summary.kind === "refused" ? summary.sentence : "";
+    expect(sentence).toBe(SUMMARY_SENTENCES[word as keyof typeof SUMMARY_SENTENCES]);
     expect(sentence).toMatch(
       /^The quality summary NEMAR published for this dataset is not shown: .+\.$/,
     );
@@ -307,51 +304,14 @@ describe("a shown summary", () => {
   const doc = documentOf("spread");
   const served = captured("spread").text;
   const summary = summaryOf("spread");
-  const tree = summaryTree(summary, "q")!;
-  const entry = doc.extensions.dataQuality.recipes["nemar-ica"] as DatasetRecipeSummary;
   if (summary.kind !== "shown") throw new Error("the spread fixture must show");
-
-  it("prints the stored counts, as stored", () => {
-    // The counts object as served (a histogram's counts are an array, never an object).
-    const block = /"counts":(\{[^}]*\})/.exec(served)![1];
-    const text = (key: string) => new RegExp(`"${key}":(-?[0-9][^,}]*)`).exec(block)![1];
-    const [failed, passed, skipped, total] = ["failed", "passed", "skipped", "total"].map(text);
-    expect([failed, passed, skipped, total]).toEqual(["2", "3", "1", "6"]);
-    const table = [...walk(tree)].find(
-      (e) => e.tag === "table" && textOf(e.children[0]) === "Recordings",
-    )!;
-    const cells = [...walk(table)].filter((e) => e.tag === "td").map(textOf);
-    expect(cells).toEqual([total, passed, failed, skipped]);
-    const header = [...walk(table)].filter((e) => e.tag === "th").map(textOf);
-    expect(header).toEqual(["discovered", "succeeded", "failed", "skipped"]);
-  });
-
-  it("lists the recordings not processed, and how many more were left out", () => {
-    const details = [...walk(tree)].find((e) => e.attrs.class === "qs-not-processed")!;
-    expect(textOf(details.children[0])).toBe(
-      `Not processed: ${entry.counts.failed} failed, ${entry.counts.skipped} skipped`,
-    );
-    const rows = [...walk(details)]
-      .filter((e) => e.tag === "tr")
-      .slice(1)
-      .map((r) => r.children.map(textOf));
-    expect(rows).toEqual(entry.not_processed.map((r) => [r.path, r.status, r.code]));
-    expect(textOf(details)).toContain(`${entry.not_processed_truncated} more not listed.`);
-  });
-
-  it("says a run with nothing left out processed every recording, with no count of its own", () => {
-    const shown = summaryTree(summaryOf("shown"), "q")!;
-    expect(textOf(shown)).toContain("Every recording discovered was processed.");
-    expect([...walk(shown)].some((e) => e.attrs.class === "qs-not-processed")).toBe(false);
-  });
-
-  it("names the recipe, its version, the dataset version and the copy read", () => {
-    const text = textOf(tree);
-    expect(text).toContain(`nemar-ica, version ${entry.recipe_version}`);
-    expect(text).toContain(
-      `Computed on dataset version ${entry.dataset_version}, read from the archived copy (BIDS).`,
-    );
-  });
+  // Each metric's full figure, as the tab's metric rows open into it, captioned by the stored name.
+  const tree = h(
+    "div",
+    {},
+    ...summary.recipes[0].metrics.map((m, k) => metricFigure(m, `q-m${k}`, m.name)),
+  );
+  const entry = doc.extensions.dataQuality.recipes["nemar-ica"] as DatasetRecipeSummary;
 
   const figures = [...walk(tree)].filter((e) => e.tag === "figure");
   const names = Object.keys(entry.distributions).sort();
@@ -444,9 +404,6 @@ describe("a shown summary", () => {
     for (const details of elements.filter((e) => e.tag === "details")) {
       expect(details.children[0]).toMatchObject({ tag: "summary" });
     }
-    // The panel sits under the page's h2s: each recipe is an h3, and nothing deeper is skipped to.
-    expect(elements.filter((e) => e.tag === "h3").length).toBe(summary.recipes.length);
-    expect(elements.some((e) => /^h[1245]$/.test(e.tag))).toBe(false);
   });
 
   it("says 1 value in the singular, and none once for a metric with no value", () => {
@@ -467,10 +424,13 @@ describe("a shown summary", () => {
 
   it("escapes every stored text", () => {
     const d = documentOf("spread");
-    d.extensions.dataQuality.recipes["nemar-ica"].distributions.icaRank.description =
-      '<img src=x onerror="alert(1)">';
-    const html = toHtml(summaryTree(readQualitySummary(d, d.dataset_id), "q")!);
-    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    const r = d.extensions.dataQuality.recipes["nemar-ica"];
+    r.distributions.icaRank.unit = "<img src=x>";
+    const read = readQualitySummary(d, d.dataset_id);
+    if (read.kind !== "shown") throw new Error("shown");
+    const metric = read.recipes[0].metrics.find((m) => m.name === "icaRank")!;
+    const html = toHtml(metricFigure(metric, "q", metric.name));
+    expect(html).toContain("&lt;img src=x&gt;");
     expect(html).not.toContain("<img");
   });
 });
