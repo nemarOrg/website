@@ -69,3 +69,26 @@ export function notSupportedMark(sentence: string): Element {
     h("span", {}, sentence),
   );
 }
+
+/**
+ * The state sentences of a tile's or panel's rows, each said once (`.rules/ui-data-display.md`
+ * rule 9: never repeat the state text in every cell). Each row keeps its glyph and word; the
+ * sentence it shares with other rows appears here a single time. Null when there is none.
+ */
+export function stateNotes(results: readonly ElementResult[]): Element | null {
+  const seen = new Set<string>();
+  const notes: Element[] = [];
+  for (const r of results) {
+    if (r.state === "measured" || r.sentence === null || seen.has(r.sentence)) continue;
+    seen.add(r.sentence);
+    const mark = stateMark(r);
+    if (mark) notes.push(h("li", {}, mark));
+  }
+  return notes.length > 0 ? h("ul", { class: "dq-notes" }, ...notes) : null;
+}
+
+/** A row's short mark: its glyph and state word, its sentence left to `stateNotes`. */
+export function shortMark(result: ElementResult): Element | null {
+  if (result.state === "measured") return stateMark(result);
+  return stateMark({ ...result, sentence: null });
+}

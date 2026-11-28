@@ -1,6 +1,7 @@
 /**
  * The Metadata and Annotation panels (website#625): one row per declared element, its display name
- * with its (i), and its mark only where its state differs from the panel's one banner. Phase 1b adds
+ * with its (i), and its glyph and state word only where its state differs from the panel's one
+ * banner; each state sentence is said once, under the list. Phase 1b adds
  * values, k of n, fix sentences and the tally from the panels' records.
  */
 
@@ -10,7 +11,7 @@ import { qualityCopy } from "../copy";
 import type { Ids } from "./ids";
 import { nameWithTip } from "./info-tip";
 import { coverageText } from "./numbers";
-import { banner, stateMark } from "./state-mark";
+import { banner, shortMark, stateNotes } from "./state-mark";
 
 /** A Metadata or Annotation panel as an element tree. */
 export function checklistPanelTree(panel: Panel, ids: Ids): Element {
@@ -40,10 +41,11 @@ export function checklistPanelTree(panel: Panel, ids: Ids): Element {
             "data-element": r.element.id,
           },
           nameWithTip(r.element, ids),
-          own ? stateMark(r) : null,
+          own ? shortMark(r) : null,
           cov ? h("span", { class: "dq-cov" }, cov) : null,
         );
       }),
     ),
+    stateNotes(panel.elements),
   );
 }
