@@ -25,6 +25,7 @@
  * not a state: a measured element prints its coverage.
  */
 
+import { formatBytes } from "../format";
 import { type RecipeSummary, readQualitySummary } from "../quality-views/dataset-summary";
 import { modalityVariant } from "../tags";
 import { placeholdersOf, qualityCopy } from "./copy";
@@ -298,8 +299,15 @@ function pool(inventory: Inventory, d: Draft): Record<string, string | null> {
   };
 }
 
-/** An element's own sentence: `state.<state>` filled, or the bare state word when it cannot be. */
+/**
+ * An element's own sentence: `state.<state>` filled, or the bare state word when it cannot be. An
+ * element NEMAR supports for no datatype says so without naming one (`qualifier.not_supported_any`);
+ * one supported for other datatypes names the dataset's.
+ */
 function stateSentence(inventory: Inventory, d: Draft): string {
+  if (d.state === "not_supported" && d.element.supported_for.length === 0) {
+    return qualityCopy("qualifier.not_supported_any");
+  }
   return fillFrom(`state.${d.state}`, pool(inventory, d)) ?? qualityCopy(`state_word.${d.state}`);
 }
 
@@ -364,9 +372,16 @@ function precondition(element: InventoryElement, input: QualityInput): ElementRe
       return line("measured", qualityCopy("precondition.integrity.complete"), "present");
     }
     if (i.dataComplete === 0) {
-      // The catalog stores bytes, not file counts, and the copy has no sentence for bytes yet
-      // (nemarOrg/nemar-cli#2545): the line carries its value mark alone, no sentence.
-      return { ...draft(element, "measured", { value: "absent" }), sentence: null };
+      // The catalog stores bytes, not file counts: both stored numbers, formatted the site's way,
+      // in the copy's sentence for bytes. Without both, the line carries its value mark alone.
+      const sentence =
+        i.bytesPresent !== null && i.fileSize !== null
+          ? qualityCopy("precondition.integrity.present_bytes", {
+              present: formatBytes(i.bytesPresent),
+              total: formatBytes(i.fileSize),
+            })
+          : null;
+      return { ...draft(element, "measured", { value: "absent" }), sentence };
     }
     return line("not_processed", qualityCopy("precondition.integrity.not_audited"));
   }
