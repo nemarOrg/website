@@ -9,6 +9,7 @@
  * `SUMMARY_SENTENCES` in `quality-views/dataset-summary.ts`).
  */
 
+import { QUALITY_STATES } from "./states";
 import copyDocument from "./vocabulary/copy.json";
 
 const COPY: Readonly<Record<string, string>> = Object.freeze({
@@ -50,16 +51,7 @@ export function placeholdersOf(key: string): string[] {
   return [...COPY[key].matchAll(PLACEHOLDER)].map((m) => m[1]);
 }
 
-const STATES = [
-  "measured",
-  "not_applicable",
-  "not_supported",
-  "not_processed",
-  "not_computable",
-  "failed",
-  "unknown",
-  "withheld",
-] as const;
+const STATES = QUALITY_STATES;
 const BANNER_STATES = STATES.filter((s) => s !== "measured");
 
 /**

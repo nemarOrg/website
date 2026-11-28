@@ -37,6 +37,7 @@ export function inputOf(name: string, over: Partial<QualityInput> = {}): Quality
     currentVersion: "v1.0.0",
     integrity: { dataComplete: 1, bytesPresent: 1000, fileSize: 1000 },
     mirror: false,
+    notPublic: false,
     ...over,
   };
 }

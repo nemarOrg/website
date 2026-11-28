@@ -10,10 +10,12 @@ import {
   type ElementResult,
   type ItemResult,
   type QualityPage,
+  SITE_REASONS,
   datatypesOf,
   evaluateQuality,
   mergeItemResults,
 } from "../src/lib/quality/axes";
+import { COPY_KEYS, placeholdersOf } from "../src/lib/quality/copy";
 import {
   DATATYPES,
   type Datatype,
@@ -22,6 +24,7 @@ import {
 } from "../src/lib/quality/inventory";
 import { ITEM_VALUES, QUALITY_STATES } from "../src/lib/quality/states";
 import { staleNote } from "../src/lib/quality/version";
+import { nodeFs, repoPath } from "./node";
 import { type Loose, documentOf, idOf, inputOf } from "./quality-tab-fixtures";
 
 const MODALITY: Readonly<Record<Datatype, string>> = {
@@ -63,6 +66,16 @@ function withoutMetric(doc: Loose, name: string, recipe = "nemar-ica"): Loose {
   return doc;
 }
 
+/** Adds a metric to a parsed summary when it is absent, as a copy of a recorded one. */
+function withMetric(doc: Loose, name: string): Loose {
+  const entry = entryOf(doc);
+  if (!Object.hasOwn(entry.distributions, name)) {
+    entry.distributions[name] = JSON.parse(JSON.stringify(entry.distributions.percentGoodSamples));
+    entry.observed_range[name] = { ...entry.observed_range.percentGoodSamples };
+  }
+  return doc;
+}
+
 /** Empties a metric of a parsed summary (n = 0), keeping the writer's rules. */
 function emptied(doc: Loose, name: string): Loose {
   const d = entryOf(doc).distributions[name];
@@ -82,12 +95,72 @@ const unsupportedOf = (e: InventoryElement) =>
   e.applies_to.find((d) => !e.supported_for.includes(d));
 const supportedOf = (e: InventoryElement) => e.supported_for[0];
 
+const fs = await nodeFs();
+
 let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 afterEach(() => {
   warn.mockRestore();
+});
+
+describe("the reason words the site writes", () => {
+  it("are declared by the inventory, and their sentences take only values the site fills", () => {
+    for (const word of SITE_REASONS) {
+      const reason = INVENTORY.reasons.find((r) => r.word === word);
+      expect(reason, word).toBeDefined();
+      expect(COPY_KEYS.has(reason?.copy as string), word).toBe(true);
+      for (const name of placeholdersOf(reason?.copy as string)) {
+        expect(["datatype", "blocking"], `${word}: {${name}}`).toContain(name);
+      }
+    }
+  });
+
+  it("are every reason literal axes.ts writes", () => {
+    const source = fs.readFileSync(repoPath("src/lib/quality/axes.ts"), "utf8");
+    const literals = [...source.matchAll(/reason: "([a-z_]+)"/g)].map((m) => m[1]);
+    expect(literals.length).toBeGreaterThan(0);
+    for (const word of literals) expect(SITE_REASONS as readonly string[], word).toContain(word);
+  });
+
+  it("fill their sentences in full, never falling back to a bare state word", () => {
+    const anonymous = spread();
+    anonymous.anonymous = true;
+    const withheld = evaluateQuality(inputOf("spread", { document: anonymous }));
+    expect(withheld.signal[0].banner?.sentence).toBe(
+      "Signal quality is withheld: this is an anonymous deposit, so its quality is not shown.",
+    );
+    const hidden = evaluateQuality(inputOf("spread", { notPublic: true }));
+    expect(hidden.metadata.banner?.sentence).toBe(
+      "Metadata completeness is withheld: this dataset is not public.",
+    );
+    const nothing = evaluateQuality(inputOf("spread", { modalities: [] }));
+    expect(nothing.annotation.banner?.sentence).toBe(
+      "Annotation quality could not be determined for this dataset: the dataset declares no modality NEMAR recognizes.",
+    );
+    const missing = resultOf(
+      evaluateQuality(inputOf("spread", { document: withoutMetric(spread(), "icaRank") })),
+      "signal.icaRank",
+    );
+    expect(missing.sentence).toBe("Could not be determined: the run did not record this metric.");
+    const catalog = evaluateQuality(inputOf("spread", { integrity: null })).preconditions[0];
+    expect(catalog.sentence).toBe("Could not be determined: the catalog could not be read.");
+  });
+});
+
+describe("a document that cannot be read", () => {
+  it.each([null, "not a document", 7, []])(
+    "%s: nothing withheld, every element not processed",
+    (document) => {
+      const page = evaluateQuality(inputOf("spread", { document }));
+      for (const r of [...page.signal[0].elements, ...page.metadata.elements]) {
+        expect(r.state, r.element.id).not.toBe("withheld");
+      }
+      expect(page.signal[0].banner?.state).toBe("not_processed");
+      expect(page.metadata.banner?.state).toBe("not_processed");
+    },
+  );
 });
 
 describe("datatypesOf", () => {
@@ -158,23 +231,23 @@ describe("signal states from the summary, for every signal element", () => {
       expect(resultOf(evaluateQuality(inputOf("canary-only")), e.id).state).toBe("not_processed");
 
       const name = e.exported_variable as string;
-      const recorded = Object.hasOwn(entryOf(spread()).distributions, name);
-      if (recorded) {
-        const r = resultOf(evaluateQuality(inputOf("spread")), e.id);
-        const d = entryOf(spread()).distributions[name];
-        if (d.n > 0) {
-          expect(r.state).toBe("measured");
-          expect(r.coverage).toEqual({ with: d.n, of: entryOf(spread()).counts.total });
-          expect(r.sentence).toBeNull();
-        }
-        const zero = resultOf(
-          evaluateQuality(inputOf("spread", { document: emptied(spread(), name) })),
-          e.id,
-        );
-        expect(zero.state).toBe("unknown");
-        expect(zero.reason).toBe("no_values");
-        expect(zero.coverage).toBeNull();
-      }
+      // Every signal element reaches measured: a metric the captured run did not record is added
+      // to a parsed copy as a copy of a recorded one, under the element's exported name.
+      const recorded = withMetric(spread(), name);
+      const d = entryOf(recorded).distributions[name];
+      expect(d.n).toBeGreaterThan(0);
+      const r = resultOf(evaluateQuality(inputOf("spread", { document: recorded })), e.id);
+      expect(r.state).toBe("measured");
+      expect(r.coverage).toEqual({ with: d.n, of: entryOf(recorded).counts.total });
+      expect(r.sentence).toBeNull();
+      const zero = resultOf(
+        evaluateQuality(inputOf("spread", { document: emptied(withMetric(spread(), name), name) })),
+        e.id,
+      );
+      expect(zero.state).toBe("unknown");
+      expect(zero.reason).toBe("no_values");
+      expect(zero.coverage).toBeNull();
+      expect(zero.sentence).toBe("Could not be determined: no recording produced a value.");
       // Not recorded by a recipe that produces it: could not be determined.
       const missing = resultOf(
         evaluateQuality(inputOf("spread", { document: withoutMetric(spread(), name) })),
@@ -285,6 +358,21 @@ describe("mergeItemResults", () => {
     );
     expect(out).toHaveLength(1);
     expect(out[0].state).toBe("not_processed");
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the first of two items for one id, and logs the second", () => {
+    const item = (state: "measured" | "failed") =>
+      ({
+        id: readme.element.id,
+        state,
+        value: null,
+        with: null,
+        of: null,
+        reason: null,
+      }) as ItemResult;
+    const [out] = mergeItemResults([readme], [item("failed"), item("measured")]);
+    expect(out.state).toBe("failed");
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
@@ -429,7 +517,13 @@ describe("preconditions", () => {
       integrity: { dataComplete: 0, bytesPresent: 1024, fileSize: 4096 },
     });
     expect([incomplete.state, incomplete.value]).toEqual(["measured", "absent"]);
-    expect(incomplete.sentence).toBe("1.00 KB of 4.00 KB data files are present.");
+    // No sentence until the copy has one for bytes (nemar-cli#2545): never sizes in a sentence
+    // about file counts, never a bare word as a sentence.
+    expect(incomplete.sentence).toBeNull();
+    const unknownSizes = integrity({
+      integrity: { dataComplete: 0, bytesPresent: null, fileSize: null },
+    });
+    expect([unknownSizes.value, unknownSizes.sentence]).toEqual(["absent", null]);
     const unaudited = integrity({
       integrity: { dataComplete: null, bytesPresent: null, fileSize: 10 },
     });

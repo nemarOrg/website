@@ -25,7 +25,6 @@
  * not a state: a measured element prints its coverage.
  */
 
-import { formatBytes } from "../format";
 import { type RecipeSummary, readQualitySummary } from "../quality-views/dataset-summary";
 import { modalityVariant } from "../tags";
 import { placeholdersOf, qualityCopy } from "./copy";
@@ -70,8 +69,11 @@ export interface QualityInput {
   readonly integrity: Integrity | null;
   /** An OpenNeuro mirror (`provenance.kind === "derived"`); its wording arrives with phase 1b. */
   readonly mirror: boolean;
-  /** The catalog row says the dataset is not public. */
-  readonly notPublic?: boolean;
+  /**
+   * The catalog row says the dataset is not public. Required, so a caller states it: the page
+   * passes false only when the row is unavailable (`metadata.json` is served for public datasets).
+   */
+  readonly notPublic: boolean;
   /** Metadata and annotation item results (phase 1b); none in phase 0b. */
   readonly items?: readonly ItemResult[];
 }
@@ -134,6 +136,17 @@ export interface QualityPage {
   readonly annotation: Panel;
 }
 
+/** Every reason word this module writes itself; test/quality-axes.test.ts holds each to the inventory. */
+export const SITE_REASONS = [
+  "modality_unknown",
+  "anonymous_deposit",
+  "not_public",
+  "no_values",
+  "not_recorded",
+  "prerequisite_absent",
+  "catalog_unavailable",
+] as const;
+
 /** The levels the dataset page draws; channel, component and event belong to the viewer. */
 const DRAWN_LEVELS: ReadonlySet<string> = new Set(["dataset", "recording"]);
 
@@ -154,7 +167,8 @@ export function datatypesOf(modalities: readonly string[]): Datatype[] {
 const datatypeWords = (datatypes: readonly Datatype[]): string =>
   datatypes.map((d) => qualityCopy(`datatype.${d}`)).join(", ");
 
-type Draft = Omit<ElementResult, "sentence">;
+/** An element's result before its panel writes the sentences. */
+export type Draft = Omit<ElementResult, "sentence">;
 
 function draft(
   element: InventoryElement,
@@ -193,7 +207,9 @@ function gate(
   if (!applies.some((d) => element.supported_for.includes(d))) {
     return draft(element, "not_supported", { datatypes: applies, gate: true });
   }
-  if (!isObject(input.document) || input.document.anonymous !== false) {
+  // The anonymous rule reads a document; with no readable document there is nothing to withhold,
+  // and the summary reader shows nothing (`readQualitySummary`), so the element is not processed.
+  if (isObject(input.document) && input.document.anonymous !== false) {
     return draft(element, "withheld", { reason: "anonymous_deposit", gate: true });
   }
   if (input.notPublic) return draft(element, "withheld", { reason: "not_public", gate: true });
@@ -203,8 +219,8 @@ function gate(
 /**
  * Item results laid over elements: an item replaces an element's state, value, coverage and reason,
  * unless a gate rule decided the element (an item claiming `measured` for a `not_applicable` element
- * keeps `not_applicable`, and the server logs it). An item for an id not among `elements` is dropped
- * and logged. A stored `stale` is never read: staleness is derived. Sentences are left null; the
+ * keeps `not_applicable`, and the server logs it). An item for an id not among `elements`, or a
+ * second item for an id, is dropped and logged. A stored `stale` is never read: staleness is derived. Sentences are left null; the
  * panel writes them.
  */
 export function mergeItemResults(
@@ -215,6 +231,10 @@ export function mergeItemResults(
   for (const item of items) {
     if (!elements.some((e) => e.element.id === item.id)) {
       console.warn(`[quality] item result for ${item.id}, which is not an element here: dropped`);
+      continue;
+    }
+    if (byId.has(item.id)) {
+      console.warn(`[quality] a second item result for ${item.id}: dropped, the first is kept`);
       continue;
     }
     byId.set(item.id, item);
@@ -344,15 +364,9 @@ function precondition(element: InventoryElement, input: QualityInput): ElementRe
       return line("measured", qualityCopy("precondition.integrity.complete"), "present");
     }
     if (i.dataComplete === 0) {
-      // The catalog stores bytes, not files: both numbers are stored, formatted the site's way.
-      const sentence =
-        i.bytesPresent !== null && i.fileSize !== null
-          ? qualityCopy("precondition.integrity.present", {
-              present: formatBytes(i.bytesPresent),
-              total: formatBytes(i.fileSize),
-            })
-          : qualityCopy("value.absent");
-      return line("measured", sentence, "absent");
+      // The catalog stores bytes, not file counts, and the copy has no sentence for bytes yet
+      // (nemarOrg/nemar-cli#2545): the line carries its value mark alone, no sentence.
+      return { ...draft(element, "measured", { value: "absent" }), sentence: null };
     }
     return line("not_processed", qualityCopy("precondition.integrity.not_audited"));
   }
