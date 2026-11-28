@@ -129,9 +129,6 @@ for (const width of [390, 1280]) {
             return {
               name: el.textContent,
               height: el.getBoundingClientRect().height,
-              lines: Math.round(
-                text.height / Number.parseFloat(getComputedStyle(el).lineHeight || "20"),
-              ),
               apart: Math.abs(text.top + text.height / 2 - (button.top + button.height / 2)),
             };
           }),
@@ -140,6 +137,13 @@ for (const width of [390, 1280]) {
           expect(n.height, n.name ?? "").toBeLessThanOrEqual(26);
           expect(n.apart, n.name ?? "").toBeLessThan(6);
         }
+        // Every All metrics histogram keeps a readable width (at least 120 px, about 15 px a bin), at
+        // 390 px too.
+        const sparks = await card
+          .locator(".dq-mrows .dq-spark--fill")
+          .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+        expect(sparks.length).toBeGreaterThan(0);
+        for (const w of sparks) expect(w).toBeGreaterThanOrEqual(120);
         // Not supported and not processed look different, not only by class.
         const look = await card
           .locator(".dq-tile")
@@ -189,5 +193,22 @@ test("an (i) opens on focus, stays on hover, and closes with Escape", async ({ p
   await button.hover();
   await expect(tip).toBeVisible();
   await tip.hover();
+  await expect(tip).toBeVisible();
+});
+
+test("a tip dismissed by hover alone rearms when the pointer leaves its wrap", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await load(page, "shown", "light");
+  const button = page.locator(".dq-tile .dq-i").first();
+  const tip = page.locator(`#${await button.getAttribute("aria-describedby")}`);
+  await button.hover();
+  await expect(tip).toBeVisible();
+  expect(await button.evaluate((el) => el.matches(":focus"))).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  await expect(button).toHaveAttribute("data-dismissed", "");
+  await page.mouse.move(0, 0);
+  await expect(button).not.toHaveAttribute("data-dismissed", "");
+  await button.hover();
   await expect(tip).toBeVisible();
 });
