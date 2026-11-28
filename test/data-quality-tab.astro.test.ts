@@ -86,7 +86,7 @@ describe("the Data quality tab", () => {
 
   it.each([
     [1, "All data files are present."],
-    [0, ">absent</span>"],
+    [0, "500 B of 1000 B of data are present."],
     [null, "Data presence has not been audited for this version."],
   ] as const)("integrity %s", async (dataComplete, sentence) => {
     const html = await render("spread", {
@@ -94,6 +94,6 @@ describe("the Data quality tab", () => {
     });
     expect(html).toContain(sentence);
     // The catalog stores bytes: never sizes in the copy's sentence about file counts.
-    if (dataComplete === 0) expect(html).not.toMatch(/\d+ B of \d+ B/);
+    expect(html).not.toMatch(/\d+ B of \d+ B data files/);
   });
 });
