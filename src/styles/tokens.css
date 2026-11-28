@@ -284,6 +284,24 @@
   --qv-sensor-marker: #0f172a;
   --qv-sensor-ring: #ffffff;
   --qv-head-line: #334155;
+  /* Quality states and ICLabel classes (website#625, nemar-cli ADR 0146; .rules/design-language.md
+     "Quality states and ICLabel classes"). --q-placeholder draws a grayed plot's marks (a dashed
+     ring, a flat histogram track), --q-placeholder-track its ground, --q-hatch the stripes of a
+     not-supported ground; --q-danger is the failed glyph, --color-danger lifted in the dark blocks
+     so the mark clears 3:1 on navy. The other state looks reuse --color-success and --color-warning.
+     The ICLabel set was picked apart from the modality family (Okabe-Ito-like hues, never blue-purple
+     EEG/MEG), each at least 3:1 on the page ground; none of these ever becomes a tag color. */
+  --q-placeholder: #b6c0cd;
+  --q-placeholder-track: #e9edf3;
+  --q-hatch: #d3dae4;
+  --q-danger: #b91c1c;
+  --iclabel-brain: #0072b2;
+  --iclabel-muscle: #c45200;
+  --iclabel-eye: #007a5a;
+  --iclabel-heart: #cc3311;
+  --iclabel-line-noise: #846800;
+  --iclabel-channel-noise: #882255;
+  --iclabel-other: #5f6b7a;
 }
 
 /* Dark theme: auto via prefers-color-scheme, overridden by explicit [data-theme]. */
@@ -401,6 +419,17 @@
 
     /* Quality views, dark (see :root): the head outline on the navy ground. */
     --qv-head-line: #cbd5e1;
+    --q-placeholder: #475569;
+    --q-placeholder-track: #16213d;
+    --q-hatch: #2a3756;
+    --q-danger: #f87171;
+    --iclabel-brain: #56b4e9;
+    --iclabel-muscle: #f28e2b;
+    --iclabel-eye: #34d399;
+    --iclabel-heart: #ff8a80;
+    --iclabel-line-noise: #e0c341;
+    --iclabel-channel-noise: #e78ac3;
+    --iclabel-other: #a3aebd;
   }
 }
 
@@ -519,4 +548,15 @@
 
   /* Quality views, dark (see :root): the head outline on the navy ground. */
   --qv-head-line: #cbd5e1;
+  --q-placeholder: #475569;
+  --q-placeholder-track: #16213d;
+  --q-hatch: #2a3756;
+  --q-danger: #f87171;
+  --iclabel-brain: #56b4e9;
+  --iclabel-muscle: #f28e2b;
+  --iclabel-eye: #34d399;
+  --iclabel-heart: #ff8a80;
+  --iclabel-line-noise: #e0c341;
+  --iclabel-channel-noise: #e78ac3;
+  --iclabel-other: #a3aebd;
 }
