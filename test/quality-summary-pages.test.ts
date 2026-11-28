@@ -1,11 +1,12 @@
 /**
- * Where the dataset quality summary is drawn: on the dataset page, through DatasetTabs, and nowhere
- * on the embed route (ADR 0023: the embed is the signal viewer alone). The check follows each
- * page's static imports, relative ones, through `.astro` and `.ts` files, so a summary reached by
- * any path is found; the dataset page itself is the control that the walk reaches it.
+ * Where the Data quality tab is drawn: on the dataset page, through DatasetTabs, and nowhere on the
+ * embed route (ADR 0023: the embed is the signal viewer alone). The check follows each page's
+ * static imports, relative ones, through `.astro` and `.ts` files, so the tab reached by any path is
+ * found; the dataset page itself is the control that the walk reaches it.
  *
- * And DatasetTabs' source: no "coming soon" placeholder, and the dataset page hands it the summary
- * it read. What DatasetTabs renders for each summary is test/dataset-tabs.astro.test.ts.
+ * And the sources: the dataset page hands DatasetTabs the page `evaluateQuality` built, and neither
+ * DatasetTabs nor the tab's renderers spell a sentence (they come from the contract's copy,
+ * `src/lib/quality/copy.ts`). What DatasetTabs renders is test/data-quality-tab.astro.test.ts.
  */
 
 import { describe, expect, it } from "vitest";
@@ -61,7 +62,9 @@ function reach(root: string): Set<string> {
 }
 
 const SUMMARY = [
-  "src/components/quality/DatasetQualitySummary.astro",
+  "src/components/quality/DataQualityTab.astro",
+  "src/lib/quality/axes.ts",
+  "src/lib/quality/render/tab.ts",
   "src/lib/quality-views/dataset-summary.ts",
   "src/components/DatasetTabs.astro",
 ];
@@ -78,22 +81,49 @@ describe("where the summary is drawn", () => {
     for (const file of SUMMARY) expect(embed, file).not.toContain(file);
     for (const file of embed) {
       if (file.endsWith(".astro"))
-        expect(source(file), file).not.toMatch(/dataQuality|readQualitySummary/);
+        expect(source(file), file).not.toMatch(/dataQuality|readQualitySummary|evaluateQuality/);
     }
   });
 });
 
-describe("DatasetTabs", () => {
+describe("DatasetTabs and the tab's renderers", () => {
   const tabs = source("src/components/DatasetTabs.astro");
 
   it("has no placeholder left", () => {
-    expect(tabs).not.toMatch(/coming soon/i);
     expect(tabs).not.toMatch(/dtabs__soon|dtabs__tab--soon|nemar-cli\/issues\/511/);
   });
 
-  it("is given the summary the dataset page read from metadata.json", () => {
-    expect(source("src/pages/dataset/[id].astro")).toMatch(
-      /quality=\{readQualitySummary\(metadata, id\)\}/,
-    );
+  it("is given the page evaluateQuality built from metadata.json", () => {
+    const page = source("src/pages/dataset/[id].astro");
+    expect(page).toMatch(/const quality = evaluateQuality\(\{/);
+    expect(page).toMatch(/quality=\{quality\}/);
+  });
+
+  it("spells no sentence: no string or template literal of four or more words", () => {
+    const files = [
+      "src/components/DatasetTabs.astro",
+      "src/components/quality/DataQualityTab.astro",
+      ...fs
+        .readdirSync(repoPath("src/lib/quality/render"))
+        .map((name) => `src/lib/quality/render/${name}`),
+    ];
+    for (const file of files) {
+      const code = source(file)
+        .split("\n")
+        .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
+        .join("\n");
+      const literals = [
+        ...[...code.matchAll(/"([^"\n]*)"/g)].map((m) => m[1]),
+        // A template literal's own words, its interpolations left out. DatasetTabs' demographics
+        // script (not quality) keeps its own sentences, so its template literals are not read.
+        ...(file === "src/components/DatasetTabs.astro"
+          ? []
+          : [...code.matchAll(/`([^`]*)`/g)].map((m) => m[1].replace(/\$\{[^}]*\}/g, " "))),
+      ];
+      for (const text of literals) {
+        const words = text.split(/\s+/).filter((token) => /[A-Za-z]{2,}/.test(token));
+        expect(words.length, `${file}: "${text}"`).toBeLessThan(4);
+      }
+    }
   });
 });

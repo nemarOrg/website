@@ -32,7 +32,7 @@ import { splitModalities } from "../../lib/format";
 import { canonicalOriginFor } from "../../lib/host";
 import { datasetJsonLdScript } from "../../lib/jsonld";
 import { detectProvenance } from "../../lib/provenance";
-import { readQualitySummary } from "../../lib/quality-views/dataset-summary";
+import { evaluateQuality } from "../../lib/quality/axes";
 import { buildSignposting, signpostingLinkHeader } from "../../lib/signposting";
 import { modalityHref, zarrTag } from "../../lib/tags";
 import { buildUseThisData, markdownMirrorUrl } from "../../lib/use-this-data";
@@ -261,6 +261,26 @@ const qualityRecipe = qualityRecipes.includes("nemar-ica")
   ? "nemar-ica"
   : (qualityRecipes[0] ?? null);
 const issuesUrl = githubUrl ? `${githubUrl}/issues` : null;
+// The Data quality tab (website#625, nemar-cli ADR 0146): every element the quality inventory
+// declares for the dataset's modalities, in its state. It describes the latest version
+// (`metadata.json` and the catalog's integrity facts are per dataset, not per version) and says so
+// when `?v=` selects another.
+const quality = evaluateQuality({
+  datasetId: id,
+  document: metadata,
+  modalities: enrichedMetadata.recording_modality,
+  currentVersion: landing.latest ?? null,
+  viewedVersion: selectedVersion,
+  integrity: catalogRow
+    ? {
+        dataComplete: catalogRow.data_complete ?? null,
+        bytesPresent: catalogRow.bytes_present ?? null,
+        fileSize: catalogRow.file_size ?? null,
+      }
+    : null,
+  mirror: provenance.kind === "derived",
+  notPublic: catalogRow ? catalogRow.visibility !== "public" : false,
+});
 const openneuroId = provenance.kind === "derived" ? (provenance.originalDatasetId ?? null) : null;
 const archiveUrl = selectedVersion ? archiveZipUrl(id, selectedVersion) : null;
 const ogImageVersion = String(import.meta.env.CF_PAGES_COMMIT_SHA ?? "static-v1").slice(0, 12);
@@ -410,7 +430,7 @@ Astro.response.headers.set(
             <DatasetTabs
               datasetId={id}
               version={selectedVersion}
-              quality={readQualitySummary(metadata, id)}
+              quality={quality}
               recordingQuality={selectedVersion && qualityRecipe ? { recipe: qualityRecipe, dataBase: resolveDataBase() } : null}
             />
             {selectedVersion && (

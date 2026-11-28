@@ -1,33 +1,23 @@
 /**
- * DatasetTabs rendered through Astro's container (vitest.astro.config.ts), once per kind of
- * quality summary the dataset page can hand it: `none` (no Data quality tab, no panel), `refused`
- * (the tab, and a panel holding the refusal sentence) and `shown` (the tab, and a panel holding
- * the summary). The summaries come from fixtures captured from nemar-cli's real metadata route.
+ * DatasetTabs rendered through Astro's container (vitest.astro.config.ts): the Data quality tab is
+ * always present, whatever the dataset's quality summary (none, refused or shown), and its tab and
+ * panel pair up with Demographics' under the WAI-ARIA tabs pattern. What the tab draws is
+ * test/data-quality-tab.astro.test.ts; the pages come from evaluateQuality over documents captured
+ * from nemar-cli's real metadata route.
  */
 
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, it } from "vitest";
 import DatasetTabs from "../src/components/DatasetTabs.astro";
-import { type QualitySummary, readQualitySummary } from "../src/lib/quality-views/dataset-summary";
-import { nodeFs, repoPath } from "./node";
+import { type QualityPage, evaluateQuality } from "../src/lib/quality/axes";
+import { documentOf, inputOf } from "./quality-tab-fixtures";
 
-const fs = await nodeFs();
-// biome-ignore lint/suspicious/noExplicitAny: documents are read member by member
-type Loose = Record<string, any>;
-const documentOf = (name: string): Loose =>
-  JSON.parse(
-    JSON.parse(
-      fs.readFileSync(repoPath(`test/fixtures/quality-summary/metadata-${name}.json`), "utf8"),
-    ).text,
-  );
-
-const shownDoc = documentOf("spread");
 const refusedDoc = documentOf("spread");
 refusedDoc.extensions.dataQuality.recipes["nemar-ica"].counts.total = 7;
-const SUMMARIES: Record<string, QualitySummary> = {
-  none: readQualitySummary(documentOf("canary-only"), "nm099204"),
-  refused: readQualitySummary(refusedDoc, refusedDoc.dataset_id),
-  shown: readQualitySummary(shownDoc, shownDoc.dataset_id),
+const PAGES: Record<string, QualityPage> = {
+  none: evaluateQuality(inputOf("canary-only")),
+  refused: evaluateQuality(inputOf("spread", { document: refusedDoc })),
+  shown: evaluateQuality(inputOf("spread")),
 };
 
 interface Tag {
@@ -46,7 +36,7 @@ function tags(html: string): Tag[] {
   }));
 }
 
-async function render(quality: QualitySummary): Promise<string> {
+async function render(quality: QualityPage): Promise<string> {
   const container = await AstroContainer.create();
   return container.renderToString(DatasetTabs, {
     props: { datasetId: "nm099202", version: "v1.0.0", quality },
@@ -54,58 +44,34 @@ async function render(quality: QualitySummary): Promise<string> {
 }
 
 describe("DatasetTabs, rendered", () => {
-  it("the summaries are the three kinds", () => {
-    expect(Object.fromEntries(Object.entries(SUMMARIES).map(([k, v]) => [k, v.kind]))).toEqual({
-      none: "none",
-      refused: "refused",
-      shown: "shown",
-    });
+  it("the pages are the three kinds of summary", () => {
+    expect(PAGES.none.signal[0].banner?.state).toBe("not_processed");
+    expect(PAGES.refused.signal[0].banner?.state).toBe("failed");
+    expect(PAGES.shown.signal[0].banner).toBeNull();
   });
 
-  it.each(Object.keys(SUMMARIES))("%s: tabs and panels pair up", async (kind) => {
-    const html = await render(SUMMARIES[kind]);
-    const all = tags(html);
-    const tabs = all.filter((t) => t.attrs.role === "tab");
-    const panels = all.filter((t) => t.attrs.role === "tabpanel");
-    expect(tabs.length).toBe(kind === "none" ? 1 : 2);
-    expect(panels.length).toBe(tabs.length);
-    for (const tab of tabs) {
-      const panel = panels.find((p) => p.attrs.id === tab.attrs["aria-controls"]);
-      expect(panel, tab.attrs.id).toBeDefined();
-      expect(panel!.attrs["aria-labelledby"]).toBe(tab.attrs.id);
-    }
-    const quality = panels.find((p) => p.attrs.id === "dt-nm099202-panel-qa");
-    if (kind === "none") {
-      expect(quality).toBeUndefined();
-      expect(html).not.toContain("Data quality");
-      expect(html).not.toContain("qs-summary");
-    } else {
+  it.each(Object.keys(PAGES))(
+    "%s: the Data quality tab is present, and tabs and panels pair up",
+    async (kind) => {
+      const html = await render(PAGES[kind]);
+      const all = tags(html);
+      const tabs = all.filter((t) => t.attrs.role === "tab");
+      const panels = all.filter((t) => t.attrs.role === "tabpanel");
+      expect(tabs.length).toBe(2);
+      expect(panels.length).toBe(tabs.length);
+      for (const tab of tabs) {
+        const panel = panels.find((p) => p.attrs.id === tab.attrs["aria-controls"]);
+        expect(panel, tab.attrs.id).toBeDefined();
+        expect(panel?.attrs["aria-labelledby"]).toBe(tab.attrs.id);
+      }
+      const quality = panels.find((p) => p.attrs.id === "dt-nm099202-panel-qa");
       expect(quality).toBeDefined();
       // Demographics is the tab shown first: the Data quality panel starts hidden.
-      expect("hidden" in quality!.attrs).toBe(true);
-      const tab = tabs.find((t) => t.attrs["aria-controls"] === quality!.attrs.id)!;
-      expect(tab.attrs["aria-selected"]).toBe("false");
-      expect(tab.attrs.tabindex).toBe("-1");
-    }
-    expect(html).not.toMatch(/coming soon/i);
-  });
-
-  it("refused: the panel holds the sentence and nothing of the summary", async () => {
-    const summary = SUMMARIES.refused;
-    if (summary.kind !== "refused") throw new Error("refused");
-    const html = await render(summary);
-    expect(html).toContain(summary.sentence);
-    expect(html).not.toContain("<figure");
-    expect(html).not.toContain("<table");
-  });
-
-  it("shown: the panel holds the summary, a heading per recipe and a figure per metric", async () => {
-    const summary = SUMMARIES.shown;
-    if (summary.kind !== "shown") throw new Error("shown");
-    const html = await render(summary);
-    const all = tags(html);
-    expect(all.filter((t) => t.name === "h3").length).toBe(summary.recipes.length);
-    expect(all.filter((t) => t.name === "figure").length).toBe(summary.recipes[0].metrics.length);
-    expect(html).toContain("Recordings");
-  });
+      expect("hidden" in (quality?.attrs ?? {})).toBe(true);
+      const tab = tabs.find((t) => t.attrs["aria-controls"] === quality?.attrs.id);
+      expect(tab?.attrs["aria-selected"]).toBe("false");
+      expect(tab?.attrs.tabindex).toBe("-1");
+      expect(html).toContain('class="dq"');
+    },
+  );
 });

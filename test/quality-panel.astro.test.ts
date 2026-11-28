@@ -10,11 +10,18 @@ import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, it } from "vitest";
 import DatasetTabs from "../src/components/DatasetTabs.astro";
 import { HASH_PREFIX, TABS } from "../src/lib/quality-views/panel-model";
+import { evaluateQuality } from "../src/lib/quality/axes";
+import { inputOf } from "./quality-tab-fixtures";
 
 const container = await AstroContainer.create();
 const render = (props: Record<string, unknown>) =>
   container.renderToString(DatasetTabs, {
-    props: { datasetId: "nm000001", version: "v1.0.0", ...props },
+    props: {
+      datasetId: "nm000001",
+      version: "v1.0.0",
+      quality: evaluateQuality(inputOf("canary-only")),
+      ...props,
+    },
   });
 
 describe("the Recording quality tab", () => {

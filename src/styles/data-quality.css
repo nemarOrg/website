@@ -1,0 +1,862 @@
+/*
+ * The Data quality tab (src/lib/quality/render/, website#625; .rules/ui-data-display.md). Every rule
+ * sits under `.dq`; global, like quality-views.css, because the tab is printed markup Astro does not
+ * scope, and so a Playwright check can inject it. Tokens only (src/styles/tokens.css), both themes
+ * through them. Layout v3: a 12-column grid when wide; tiles pair up, one column and stacked rings
+ * as the tab narrows. The breakpoints are container queries on the tab itself, since the tab sits
+ * in the page's main column (about 800 px at a 1280 px window), not across the window: v3's 980,
+ * 620 and 420 px window breakpoints become 700, 520 and 360 px of tab width. No animation is added.
+ */
+
+.dq {
+  container: dq / inline-size;
+  color: var(--color-fg);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed, 1.5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+.dq :where(h2, h3, h4) {
+  margin: 0;
+  text-wrap: balance;
+}
+.dq .dq-num,
+.dq table,
+.dq .dq-cov,
+.dq .dq-legend b,
+.dq .dq-mcov {
+  font-variant-numeric: tabular-nums;
+}
+.dq .dq-num {
+  white-space: nowrap;
+}
+.dq .dq-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dq code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+/* ── Heading, legend, preconditions ─────────────────────────────────── */
+
+.dq .dq-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.dq .dq-title {
+  font-size: var(--fs-lg);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.dq .dq-version {
+  margin: 0;
+  color: var(--color-fg-muted);
+}
+.dq .dq-pre {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  color: var(--color-fg-muted);
+  font-size: var(--fs-xs);
+}
+.dq .dq-pre-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.dq .dq-pre-line .dq-name-text {
+  color: var(--color-fg);
+  font-weight: var(--fw-medium);
+}
+
+/* ── Panels and tiles ────────────────────────────────────────────────── */
+
+.dq .dq-panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.dq .dq-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.dq .dq-axis {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold, 600);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-fg-muted);
+}
+.dq .dq-caption {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--fs-xs);
+}
+.dq .dq-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.dq .dq-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.dq .dq-tile {
+  background: var(--color-bg-elevated);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.dq .dq-c3 {
+  grid-column: span 3;
+}
+.dq .dq-c4 {
+  grid-column: span 4;
+}
+.dq .dq-c5 {
+  grid-column: span 5;
+}
+.dq .dq-c12 {
+  grid-column: 1 / -1;
+}
+.dq .dq-tile-title {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold, 600);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-fg-muted);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.dq .dq-cov {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--fs-xs);
+}
+
+/* ── States: a glyph and a word, never gray alone ───────────────────── */
+
+.dq .dq-glyph {
+  display: inline-block;
+  min-inline-size: 1em;
+  text-align: center;
+  font-weight: var(--fw-semibold, 600);
+}
+.dq .dq-mark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--color-fg-muted);
+}
+.dq .dq-banner {
+  margin: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  align-self: flex-start;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  color: var(--color-fg);
+}
+.dq .dq-s--not_processed .dq-glyph {
+  color: var(--color-fg-muted);
+}
+.dq .dq-banner.dq-s--not_processed {
+  outline: 1px dashed var(--q-placeholder);
+  outline-offset: -1px;
+}
+.dq .dq-banner.dq-s--not_supported {
+  outline: 1px dotted var(--q-placeholder);
+  outline-offset: -1px;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-bg-subtle) 0 6px,
+    var(--q-hatch) 6px 7px
+  );
+}
+.dq .dq-s--not_computable .dq-glyph,
+.dq .dq-v--placeholder .dq-glyph {
+  color: var(--color-warning);
+}
+.dq .dq-banner.dq-s--not_computable {
+  outline: 1px solid var(--color-warning);
+  outline-offset: -1px;
+}
+.dq .dq-s--failed .dq-glyph,
+.dq .dq-v--absent .dq-glyph {
+  color: var(--q-danger);
+}
+.dq .dq-banner.dq-s--failed {
+  outline: 1px solid var(--q-danger);
+  outline-offset: -1px;
+}
+.dq .dq-s--unknown {
+  font-style: italic;
+}
+.dq .dq-s--withheld .dq-glyph {
+  color: var(--color-fg-muted);
+}
+.dq .dq-s--not_applicable {
+  color: var(--color-fg-subtle);
+}
+.dq .dq-v--present .dq-glyph {
+  color: var(--color-success);
+}
+.dq .dq-stale,
+.dq .dq-qualifier {
+  margin: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--color-fg-muted);
+}
+.dq .dq-stale {
+  font-style: italic;
+}
+.dq .dq-stale .dq-glyph {
+  color: var(--color-warning);
+}
+
+/* ── The (i) tip (WCAG 1.4.13: hover and focus, stays while hovered, Escape closes) ── */
+
+/* A name and its (i) stay together on one line. */
+.dq .dq-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+.dq .dq-tipwrap {
+  position: relative;
+  display: inline-flex;
+}
+.dq .dq-i {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  inline-size: 24px;
+  block-size: 24px;
+  display: inline-grid;
+  place-items: center;
+  cursor: help;
+  color: var(--color-fg-subtle);
+  font: inherit;
+}
+.dq .dq-i span {
+  inline-size: 14px;
+  block-size: 14px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 10px;
+  line-height: 12px;
+  font-style: italic;
+  font-family: var(--font-display, inherit);
+  text-align: center;
+}
+.dq .dq-i:hover,
+.dq .dq-i:focus-visible {
+  color: var(--color-fg);
+}
+.dq .dq-i:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 0;
+  border-radius: 50%;
+}
+.dq .dq-tip {
+  display: none;
+  position: absolute;
+  z-index: 20;
+  inset-block-start: 100%;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  inline-size: max-content;
+  max-inline-size: min(280px, 80vw);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-inverse);
+  color: var(--color-fg-inverse);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  line-height: 1.45;
+  text-align: start;
+  white-space: normal;
+  flex-direction: column;
+  gap: 2px;
+}
+.dq .dq-tipwrap:hover .dq-tip,
+.dq .dq-i:focus + .dq-tip {
+  display: flex;
+}
+.dq .dq-i[data-dismissed] + .dq-tip {
+  display: none;
+}
+.dq .dq-tip .dq-glyph {
+  color: inherit;
+}
+.dq .dq-tip-title {
+  font-weight: var(--fw-semibold, 600);
+}
+
+/* ── D1 Coverage ─────────────────────────────────────────────────────── */
+
+.dq .dq-coverage {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.dq .dq-donut {
+  inline-size: 76px;
+  block-size: 76px;
+  flex: none;
+}
+.dq .dq-track {
+  fill: none;
+  stroke: var(--q-placeholder-track);
+  stroke-width: 4;
+}
+.dq .dq-track--placeholder {
+  stroke: var(--q-placeholder);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+}
+.dq .dq-seg {
+  fill: none;
+  stroke-width: 4;
+}
+.dq .dq-seg--passed {
+  stroke: var(--color-success);
+  background: var(--color-success);
+}
+.dq .dq-seg--failed {
+  stroke: var(--q-danger);
+  background: var(--q-danger);
+}
+.dq .dq-seg--skipped {
+  stroke: var(--color-warning);
+  background: var(--color-warning);
+}
+.dq .dq-donut-wrap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.dq .dq-donut-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.dq .dq-donut-label b {
+  font-size: var(--fs-base);
+  color: var(--color-fg);
+}
+.dq .dq-donut-label small {
+  font-size: var(--fs-xs);
+  color: var(--color-fg-muted);
+}
+.dq-grey .dq-donut-label b {
+  color: var(--color-fg-subtle);
+}
+.dq .dq-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--color-fg-muted);
+}
+.dq .dq-legend li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.dq .dq-legend b {
+  color: var(--color-fg);
+}
+.dq .dq-swatch {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
+  flex: none;
+  align-self: center;
+}
+.dq-grey .dq-swatch {
+  background: var(--q-placeholder-track);
+  outline: 1px solid var(--q-placeholder);
+}
+.dq .dq-breakdown summary {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.dq .dq-breakdown ul {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+}
+.dq .dq-more {
+  font-size: var(--fs-xs);
+}
+
+/* ── D2 Typical recording ────────────────────────────────────────────── */
+
+.dq .dq-rings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.dq .dq-ringcell {
+  display: grid;
+  grid-template-rows: 64px 24px 1.4em 1.4em 1.4em;
+  row-gap: 2px;
+  justify-items: center;
+  align-items: start;
+  text-align: center;
+  min-inline-size: 0;
+}
+.dq .dq-ring-alt {
+  inline-size: 64px;
+  block-size: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-bg-subtle);
+  font-size: var(--fs-base);
+}
+.dq .dq-ring {
+  inline-size: 64px;
+  block-size: 64px;
+}
+.dq .dq-ring-name {
+  font-weight: var(--fw-medium);
+  align-self: center;
+  max-inline-size: 100%;
+}
+.dq .dq-ring-line {
+  color: var(--color-fg-muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.dq .dq-median {
+  fill: none;
+  stroke: var(--color-link);
+  stroke-width: 4;
+}
+.dq .dq-range {
+  fill: none;
+  stroke: var(--color-fg-muted);
+  stroke-width: 1.5;
+}
+.dq .dq-key {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-fg-muted);
+  font-size: var(--fs-xs);
+}
+.dq .dq-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.dq .dq-key-arc {
+  inline-size: 14px;
+  block-size: 8px;
+}
+.dq .dq-key-arc .dq-median {
+  stroke-width: 2.5;
+}
+.dq .dq-key-arc .dq-range {
+  stroke-width: 1.2;
+}
+
+/* ── D3 and D4 sparklines ────────────────────────────────────────────── */
+
+.dq .dq-headline {
+  margin: 0;
+  color: var(--color-fg-muted);
+}
+.dq .dq-big {
+  color: var(--color-fg);
+  font-size: var(--fs-xl);
+  font-family: var(--font-display, inherit);
+}
+.dq .dq-spark {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  overflow: visible;
+}
+.dq .dq-spark-track {
+  fill: var(--color-border);
+}
+.dq .dq-spark-track--placeholder {
+  fill: var(--q-placeholder);
+}
+.dq .dq-spark-bar {
+  fill: var(--color-fg-subtle);
+}
+.dq .dq-spark-median {
+  stroke: var(--color-link);
+  stroke-width: 2;
+}
+.dq .dq-pip {
+  fill: var(--color-fg-muted);
+}
+.dq .dq-pip--missing {
+  fill: none;
+  stroke: var(--color-fg-muted);
+  stroke-width: 1;
+}
+.dq .dq-pip-hatch {
+  stroke: var(--color-fg-muted);
+  stroke-width: 1;
+}
+.dq .dq-pip-count {
+  fill: var(--color-fg-muted);
+  font-size: 9px;
+}
+.dq .dq-mrows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1) var(--space-6);
+}
+.dq .dq-mrow {
+  display: grid;
+  grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.dq .dq-mrow > .dq-name {
+  min-block-size: 24px;
+}
+.dq .dq-mdetails {
+  min-inline-size: 0;
+}
+.dq .dq-msum {
+  display: grid;
+  /* One value column for every row, so the histograms line up and share one width. */
+  grid-template-columns: minmax(0, 1fr) 10.5rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 24px;
+}
+.dq summary.dq-msum {
+  cursor: pointer;
+  list-style: none;
+}
+.dq summary.dq-msum::-webkit-details-marker {
+  display: none;
+}
+.dq .dq-mval {
+  text-align: end;
+  white-space: nowrap;
+}
+.dq .dq-mcov {
+  color: var(--color-fg-muted);
+  font-size: var(--fs-xs);
+}
+.dq .dq-mdetails[open] .qv-figure {
+  margin-block: var(--space-2) var(--space-3);
+}
+.dq summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ── Numbers, footer ─────────────────────────────────────────────────── */
+
+.dq .dq-numbers,
+.dq .dq-how {
+  color: var(--color-fg-muted);
+  font-size: var(--fs-xs);
+}
+.dq .dq-numbers > summary,
+.dq .dq-how > summary {
+  cursor: pointer;
+}
+.dq .dq-numbers table {
+  display: block;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin-block: var(--space-2);
+}
+.dq .dq-numbers caption {
+  text-align: start;
+  font-weight: var(--fw-semibold, 600);
+  color: var(--color-fg);
+}
+.dq .dq-numbers :where(th, td) {
+  border: 1px solid var(--color-border);
+  padding: 2px var(--space-2);
+  text-align: start;
+}
+.dq .dq-how dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+.dq .dq-how dd {
+  margin: 0;
+  min-inline-size: 0;
+}
+
+/* ── Checklists ──────────────────────────────────────────────────────── */
+
+.dq .dq-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+}
+.dq .dq-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding-block: 2px;
+  min-inline-size: 0;
+}
+.dq .dq-item .dq-mark {
+  font-size: var(--fs-xs);
+}
+.dq .dq-item--banner .dq-name-text {
+  color: var(--color-fg-muted);
+}
+.dq .dq-item--not_applicable .dq-name-text {
+  color: var(--color-fg-subtle);
+}
+
+/* ── Grayed layout: same shape, placeholder marks, no values ────────── */
+
+.dq-grey .dq-tile {
+  background: color-mix(in srgb, var(--q-placeholder-track) 55%, var(--color-bg-elevated));
+}
+.dq-grey .dq-num {
+  color: var(--color-fg-subtle);
+}
+.dq-grey--not_supported .dq-tile {
+  outline: 1px dotted var(--q-placeholder);
+  outline-offset: -1px;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-bg-elevated) 0 8px,
+    var(--q-hatch) 8px 9px
+  );
+}
+.dq-grey--not_processed .dq-tile {
+  outline: 1px dashed var(--q-placeholder);
+  outline-offset: -1px;
+}
+
+/* ── Narrow widths ───────────────────────────────────────────────────── */
+
+/* The page's main column (about 760 px of tab): v3's narrow layout, tiles in pairs. Coverage and
+   Line noise share the first row; Typical recording takes the full width under them, so its three
+   names fit on one line each. */
+@container dq (max-width: 1000px) {
+  .dq .dq-c3,
+  .dq .dq-c4 {
+    grid-column: span 6;
+  }
+  .dq .dq-c5 {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+  .dq .dq-c12 {
+    order: 2;
+  }
+}
+@container dq (min-width: 1001px) {
+  .dq .dq-mrows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container dq (max-width: 700px) {
+  /* The value column takes what it needs, so the histogram keeps the rest of the row. */
+  .dq .dq-msum {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .dq .dq-c3,
+  .dq .dq-c4 {
+    grid-column: span 6;
+  }
+  .dq .dq-c5 {
+    grid-column: 1 / -1;
+  }
+  .dq .dq-mrows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container dq (max-width: 520px) {
+  .dq .dq-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dq .dq-c3,
+  .dq .dq-c4,
+  .dq .dq-c5,
+  .dq .dq-c12 {
+    grid-column: 1 / -1;
+  }
+  .dq .dq-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dq .dq-panel {
+    padding: var(--space-3);
+  }
+  .dq .dq-mrow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+@container dq (max-width: 360px) {
+  .dq .dq-rings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dq .dq-ringcell,
+  .dq .dq-ringcell--row {
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+    justify-items: start;
+    text-align: start;
+    column-gap: var(--space-3);
+  }
+  .dq .dq-ringcell > svg,
+  .dq .dq-ringcell > .dq-ring-alt {
+    grid-row: 1 / span 4;
+  }
+}
+@container dq (min-width: 1100px) {
+  .dq .dq-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dq * {
+    transition: none;
+  }
+}
+
+/* ── A metric row's full figure (metricFigure, quality-views/dataset-summary.ts) ── */
+
+.dq .qs-stats {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px var(--space-3);
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-xs);
+}
+.dq .qs-stats dt {
+  color: var(--color-fg-muted);
+}
+.dq .qs-stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A state sentence wraps; a value and its unit never do. */
+.dq .dq-ring-line .dq-mark,
+.dq .dq-mval .dq-mark {
+  white-space: normal;
+  text-align: start;
+}
+
+/* A tile's or panel's state sentences, each said once under its rows. */
+.dq .dq-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-xs);
+}
+.dq .dq-notes .dq-word,
+.dq .dq-banner span,
+.dq .dq-pre-sentence {
+  text-wrap: pretty;
+}
+
+/* D4's histograms fill their column. */
+.dq .dq-spark--fill {
+  inline-size: 100%;
+  block-size: 22px;
+}
+.dq .dq-spark--fill line,
+.dq .dq-spark--fill rect {
+  vector-effect: non-scaling-stroke;
+}
+
+/* In a narrow Coverage tile the legend falls under the donut rather than wrapping its words. */
+.dq .dq-coverage {
+  flex-wrap: wrap;
+}
+.dq .dq-legend li {
+  white-space: nowrap;
+}
+
+/* A missing count's pip: fixed size, outside the stretched histogram, hatched like the pip. */
+.dq .dq-missing {
+  white-space: nowrap;
+}
+.dq .dq-missing-pip {
+  display: inline-block;
+  inline-size: 7px;
+  block-size: 7px;
+  margin-inline-end: 3px;
+  border: 1px solid var(--color-fg-muted);
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 0.5px),
+    var(--color-fg-muted) calc(50% - 0.5px) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+}

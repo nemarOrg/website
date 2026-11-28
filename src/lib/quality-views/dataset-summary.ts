@@ -16,6 +16,9 @@
  * `record_sha256` it holds names the dataset record, which the backend checked against the
  * record's bytes when it kept the summary (nemar-cli B1); the page checks only that it is one.
  *
+ * The Data quality tab draws the checked summary (`src/lib/quality/render/`, website#625); this
+ * module reads and checks it, and keeps the one-metric figure the tab's metric rows open into.
+ *
  * Every number printed is a stored value's text: a count, an edge, `n`, a median, an observed
  * range, a listed recording. A JSON number is printed as ECMAScript prints it (`numberText`), the
  * text the backend serves, since it reads the document as binary64 and writes it again. Nothing is
@@ -36,7 +39,7 @@ import { type HistogramModel, histogramOf } from "./model";
 import { KindRefused, numberText } from "./read";
 import { textTable } from "./render/figure";
 import { histogramSvg, histogramTable } from "./render/histogram";
-import { type Child, type Element, h } from "./tree";
+import { type Element, h } from "./tree";
 
 /** Why a summary is not drawn. */
 export type SummaryWord =
@@ -137,14 +140,19 @@ export function readQualitySummary(document: unknown, datasetId: string): Qualit
 }
 
 // ── Drawing ─────────────────────────────────────────────────────────────
+// The Data quality tab (`src/lib/quality/render/`) draws the summary; what it reuses lives here:
+// the text alternative and the full figure of one metric, and the words for its input.
 
 /** A stored number's text, or "none" for a stored null. */
 const stored = (value: number | null): string => (value === null ? "none" : numberText(value));
 const integer = (value: number): string => String(value);
 
-/** The text alternative of a metric's histogram: what it shows and every bar, by its stored text. */
-export function metricLabel(metric: MetricSummary): string {
-  const { model, distribution, name } = metric;
+/**
+ * The text alternative of a metric's histogram: what it shows and every bar, by its stored text.
+ * `label` is the metric's display name (the inventory's); it defaults to the stored name.
+ */
+export function metricLabel(metric: MetricSummary, label: string = metric.name): string {
+  const { model, distribution } = metric;
   const bars = model.items.map((item) => `${item.label}: ${integer(item.count)}`);
   for (const end of [model.underflow, model.overflow, model.missing]) {
     if (end) bars.push(`${end.label}: ${integer(end.count)}`);
@@ -154,11 +162,16 @@ export function metricLabel(metric: MetricSummary): string {
       ? " The bins differ in width, so a bar's height is its count per unit width and its area is its count."
       : "";
   const values = distribution.n === 1 ? "1 value" : `${integer(distribution.n)} values`;
-  return `${name}, in ${distribution.unit}: histogram of ${values}.${heights} Bins and counts: ${bars.join("; ")}.`;
+  return `${label}, in ${distribution.unit}: histogram of ${values}.${heights} Bins and counts: ${bars.join("; ")}.`;
 }
 
-function metricFigure(metric: MetricSummary, id: string): Element {
-  const { distribution: d, range, model, name } = metric;
+/**
+ * One metric's full figure (values, median, observed range, missing count, the histogram and its
+ * data table), every number its stored text. `label` is the display name the caption prints; the
+ * definition is the inventory's, in the metric's (i), so the stored description is not repeated.
+ */
+export function metricFigure(metric: MetricSummary, id: string, label: string): Element {
+  const { distribution: d, range, model } = metric;
   const captionId = `${id}-caption`;
   // With no value there is no median and no range: "none" once, not three times.
   const stats: [string, string][] =
@@ -176,8 +189,7 @@ function metricFigure(metric: MetricSummary, id: string): Element {
   return h(
     "figure",
     { class: "qv-figure qs-metric", id, "aria-labelledby": captionId },
-    h("figcaption", { id: captionId }, name, h("span", { class: "qv-kind" }, ` (${d.unit})`)),
-    d.description ? h("p", { class: "qs-description" }, d.description) : null,
+    h("figcaption", { id: captionId }, label, h("span", { class: "qv-kind" }, ` (${d.unit})`)),
     h(
       "dl",
       { class: "qs-stats" },
@@ -189,100 +201,37 @@ function metricFigure(metric: MetricSummary, id: string): Element {
         class: "qv-drawing",
         role: "img",
         "aria-roledescription": "histogram",
-        "aria-label": metricLabel(metric),
+        "aria-label": metricLabel(metric, label),
       },
       histogramSvg(model, undefined, { storedTextOnly: true }),
     ),
-    h(
-      "details",
-      { class: "qv-data" },
-      h("summary", {}, "Data table"),
-      model.heights === "density"
-        ? textTable(
-            `${name}: count per bin`,
-            ["bin", "count"],
-            [
-              ...model.items.map((item) => [item.label, integer(item.count)]),
-              ...[model.underflow, model.overflow, model.missing]
-                .filter((end) => end !== null)
-                .map((end) => [end.label, integer(end.count)]),
-            ],
-          )
-        : histogramTable(model, `${name}: count per bin`),
-    ),
+    h("details", { class: "qv-data" }, h("summary", {}, "Data table"), metricTable(metric, label)),
   );
 }
 
-function copyWords(entry: DatasetRecipeSummary): string {
+/** A metric's count per bin, as a table of stored text. */
+export function metricTable(metric: MetricSummary, label: string): Element {
+  const { model } = metric;
+  return model.heights === "density"
+    ? textTable(
+        `${label}: count per bin`,
+        ["bin", "count"],
+        [
+          ...model.items.map((item) => [item.label, integer(item.count)]),
+          ...[model.underflow, model.overflow, model.missing]
+            .filter((end) => end !== null)
+            .map((end) => [end.label, integer(end.count)]),
+        ],
+      )
+    : histogramTable(model, `${label}: count per bin`);
+}
+
+/** Which copy of which dataset version a summary was computed on, in words. */
+export function copyWords(entry: DatasetRecipeSummary): string {
   const copy = entry.profile === "serving" ? "the serving copy (Zarr)" : "the archived copy (BIDS)";
   const version =
     entry.dataset_version === null
       ? "an unversioned copy of the dataset"
       : `dataset version ${entry.dataset_version}`;
   return `Computed on ${version}, read from ${copy}.`;
-}
-
-function notProcessed(entry: DatasetRecipeSummary, id: string): Child {
-  const c = entry.counts;
-  if (c.failed === 0 && c.skipped === 0) {
-    return h("p", { class: "qs-note" }, "Every recording discovered was processed.");
-  }
-  const rows = entry.not_processed.map((r) => [r.path, r.status, r.code]);
-  return h(
-    "details",
-    { class: "qs-not-processed", id },
-    h("summary", {}, `Not processed: ${integer(c.failed)} failed, ${integer(c.skipped)} skipped`),
-    rows.length > 0
-      ? textTable("Recordings not processed", ["recording", "status", "code"], rows)
-      : null,
-    entry.not_processed_truncated > 0
-      ? h("p", { class: "qs-note" }, `${integer(entry.not_processed_truncated)} more not listed.`)
-      : null,
-  );
-}
-
-function recipeSection(summary: RecipeSummary, id: string): Element {
-  const { entry, recipe } = summary;
-  const c = entry.counts;
-  const headingId = `${id}-heading`;
-  return h(
-    "section",
-    { class: "qs-recipe", "aria-labelledby": headingId },
-    h(
-      "h3",
-      { id: headingId },
-      recipe,
-      h("span", { class: "qs-version" }, `, version ${entry.recipe_version}`),
-    ),
-    h("p", { class: "qs-note" }, copyWords(entry)),
-    textTable(
-      "Recordings",
-      ["discovered", "succeeded", "failed", "skipped"],
-      [[integer(c.total), integer(c.passed), integer(c.failed), integer(c.skipped)]],
-    ),
-    notProcessed(entry, `${id}-not-processed`),
-    ...summary.metrics.map((metric, k) => metricFigure(metric, `${id}-m${k}`)),
-  );
-}
-
-/** The summary as an element tree, or null when nothing is shown. `id` prefixes every id. */
-export function summaryTree(summary: QualitySummary, id: string): Element | null {
-  if (summary.kind === "none") return null;
-  if (summary.kind === "refused") {
-    return h(
-      "div",
-      { class: "qs-summary", id },
-      h("p", { class: "qs-refused", role: "note", "data-word": summary.word }, summary.sentence),
-    );
-  }
-  return h(
-    "div",
-    { class: "qs-summary", id },
-    h(
-      "p",
-      { class: "qs-note" },
-      "From the newest run of each NEMAR pipeline that was promoted to this page. Every number is as NEMAR recorded it.",
-    ),
-    ...summary.recipes.map((recipe, k) => recipeSection(recipe, `${id}-r${k}`)),
-  );
 }
