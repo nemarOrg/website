@@ -142,6 +142,24 @@ describe("every tree", () => {
   }
 });
 
+describe("state text said once", () => {
+  for (const [name, root] of [
+    ["not processed", NOT_PROCESSED],
+    ["MEG", MEG],
+    ["shown", SHOWN],
+  ] as const) {
+    it(`${name}: no panel repeats a state sentence`, () => {
+      for (const scope of byClass(root, "dq-panel")) {
+        const sentences = [...walk(scope)]
+          .filter((e) => (e.attrs.class ?? "").split(" ").includes("dq-word"))
+          .map(textOf)
+          .filter((t) => t.split(" ").length >= 4);
+        expect(new Set(sentences).size, sentences.join(" | ")).toBe(sentences.length);
+      }
+    });
+  }
+});
+
 describe("a shown summary", () => {
   const card = signalCard(SHOWN);
 
@@ -162,7 +180,7 @@ describe("a shown summary", () => {
   it("draws a missing value as its own hatched pip with its count", () => {
     const pips = byClass(card, "dq-pip--missing");
     expect(pips.length).toBeGreaterThan(0);
-    expect(byClass(card, "dq-pip-count").map(textOf)).toContain("1");
+    expect(byClass(card, "dq-mcov").map(textOf)).toContain(" · 1 missing");
   });
 
   it("puts a value off the 0 to 100 scale in the row form, never a ring", () => {

@@ -22,7 +22,7 @@ import { nameWithTip } from "./info-tip";
 import { coverageText, displayNumber, displayValue, scaled } from "./numbers";
 import { type RingValues, ring, ringFits } from "./ring";
 import { sparkline } from "./sparkline";
-import { banner, notSupportedMark, staleMark, stateMark } from "./state-mark";
+import { banner, notSupportedMark, shortMark, staleMark, stateNotes } from "./state-mark";
 
 /** The three headline rings of D2, in order. test/quality-render.test.ts holds each to the inventory. */
 export const RING_SLOTS = [
@@ -60,21 +60,24 @@ function tile(title: Child, cls: string, ids: Ids, ...body: (Child | null)[]): E
   );
 }
 
-/** A non-measured element's own mark, only when it says something the banner does not. */
-const ownMark = (r: ElementResult | undefined): Element | null =>
-  r && r.state !== "measured" && r.sentence !== null ? stateMark(r) : null;
+/** A non-measured element's glyph and word, only when its state differs from the banner's. */
+const ownShort = (r: ElementResult | undefined): Element | null =>
+  r && r.state !== "measured" && r.sentence !== null ? shortMark(r) : null;
 
-/** The short form of `ownMark` for a narrow cell: the glyph and the state word. */
-const shortMark = (r: ElementResult | undefined): Element | null =>
-  r && r.state !== "measured" && r.sentence !== null ? stateMark({ ...r, sentence: null }) : null;
+/** An aria label from parts, each a stored value with its noun. */
+const label = (...parts: string[]): string => `${parts.join(", ")}.`;
 
 // ── D1 ──────────────────────────────────────────────────────────────────
 
 function coverageTile(ctx: Ctx): Element {
   const entry = ctx.grey ? null : (ctx.card.summary?.entry ?? null);
   const c = entry?.counts ?? null;
-  const label = c
-    ? `${c.passed} of ${c.total} recordings processed, ${c.failed} failed, ${c.skipped} skipped.`
+  const donutLabel = c
+    ? label(
+        qualityCopy("coverage.recordings", { count: c.passed, total: c.total }),
+        `${c.failed} failed`,
+        `${c.skipped} skipped`,
+      )
     : "Coverage: no counts.";
   const breakdown = (status: "failed" | "skipped", count: number): Child => {
     const word = status;
@@ -103,7 +106,17 @@ function coverageTile(ctx: Ctx): Element {
     h(
       "div",
       { class: "dq-coverage" },
-      donut(c, label),
+      h(
+        "span",
+        { class: "dq-donut-wrap" },
+        donut(c, donutLabel),
+        h(
+          "span",
+          { class: "dq-donut-label", "aria-hidden": "true" },
+          h("b", {}, c ? integer(c.passed) : DASH),
+          c ? h("small", {}, `of ${c.total}`) : null,
+        ),
+      ),
       h(
         "ul",
         { class: "dq-legend" },
@@ -144,7 +157,22 @@ function ringValues(element: InventoryElement, metric: MetricSummary): RingValue
 
 function ringLabel(element: InventoryElement, metric: MetricSummary): string {
   const d = metric.distribution;
-  return `${element.display_name}: median ${stored(d.median)} ${d.unit}, observed range ${stored(metric.range.min)} to ${stored(metric.range.max)} ${d.unit}, ${integer(d.n)} values.`;
+  return label(
+    element.display_name,
+    `median ${stored(d.median)} ${d.unit}`,
+    `observed range ${stored(metric.range.min)}–${stored(metric.range.max)} ${d.unit}`,
+    `${integer(d.n)} values`,
+  );
+}
+
+/** A histogram's aria label: what it shows and its median, each from stored values. */
+function sparkLabel(element: InventoryElement, metric: MetricSummary): string {
+  const d = metric.distribution;
+  return label(
+    element.display_name,
+    `histogram of ${integer(d.n)} values`,
+    `median ${stored(d.median)} ${d.unit}`,
+  );
 }
 
 function typicalTile(ctx: Ctx): Element {
@@ -154,7 +182,7 @@ function typicalTile(ctx: Ctx): Element {
     const element = r.element;
     const metric = !ctx.grey && r.state === "measured" ? metricOf(ctx.card, element) : null;
     const values = metric ? ringValues(element, metric) : null;
-    const name = h("span", { class: "dq-ring-name" }, nameWithTip(element, ctx.ids));
+    const name = h("span", { class: "dq-ring-name" }, nameWithTip(element, ctx.ids, true));
     if (metric) {
       const { median } = metric.distribution;
       const { min, max } = metric.range;
@@ -164,8 +192,13 @@ function typicalTile(ctx: Ctx): Element {
         { class: asRing ? "dq-ringcell" : "dq-ringcell dq-ringcell--row" },
         asRing
           ? ring(values, ringLabel(element, metric))
-          : // Not drawable as a ring (a stored value off the 0 to 100 scale): the row form instead.
-            sparkline(metric.model, median, ROW_SPARK, ringLabel(element, metric)),
+          : // Not drawable as a ring (a stored value off the 0 to 100 scale): the median as a
+            // number in the ring's place; its histogram is the metric's row in All metrics.
+            h(
+              "span",
+              { class: "dq-ring-alt", role: "img", "aria-label": ringLabel(element, metric) },
+              h("b", { class: "dq-num" }, median === null ? DASH : displayValue(element, median)),
+            ),
         name,
         h(
           "span",
@@ -193,14 +226,11 @@ function typicalTile(ctx: Ctx): Element {
       { class: "dq-ringcell" },
       ring(null, `${element.display_name}: no value.`),
       name,
-      h("span", { class: "dq-ring-line" }, shortMark(r) ?? DASH),
+      h("span", { class: "dq-ring-line" }, ownShort(r) ?? DASH),
       h("span", { class: "dq-ring-line" }, DASH),
       h("span", { class: "dq-ring-line" }),
     );
   });
-  const notes = RING_SLOTS.map((id) => ownMark(ctx.byId.get(id))).filter(
-    (m): m is Element => m !== null,
-  );
   const key = h(
     "p",
     { class: "dq-key" },
@@ -231,7 +261,6 @@ function typicalTile(ctx: Ctx): Element {
     ctx.ids,
     h("div", { class: "dq-rings" }, ...cells.filter((c): c is Element => c !== null)),
     key,
-    ...notes.map((note) => h("p", { class: "dq-cov" }, note)),
   );
 }
 
@@ -263,9 +292,7 @@ function lineNoiseTile(ctx: Ctx): Element | null {
       metric?.model ?? null,
       d?.median ?? null,
       NOISE_SPARK,
-      metric
-        ? `${element.display_name}: histogram of ${integer(d?.n ?? 0)} values, median ${stored(d?.median ?? null)} ${d?.unit ?? ""}.`
-        : `${element.display_name}: no values.`,
+      metric ? sparkLabel(element, metric) : `${element.display_name}: no values.`,
     ),
     metric
       ? h(
@@ -276,7 +303,7 @@ function lineNoiseTile(ctx: Ctx): Element | null {
             ? ` · ${integer(overflow)} above ${displayValue(element, lastEdge)}`
             : null,
         )
-      : ownMark(r),
+      : ownShort(r),
   );
 }
 
@@ -299,12 +326,7 @@ function metricRow(ctx: Ctx, r: ElementResult): Element {
         h(
           "summary",
           { class: "dq-msum" },
-          sparkline(
-            metric.model,
-            d.median,
-            ROW_SPARK,
-            `${element.display_name}: histogram of ${integer(d.n)} values, median ${stored(d.median)} ${d.unit}.`,
-          ),
+          sparkline(metric.model, d.median, ROW_SPARK, sparkLabel(element, metric), true),
           h(
             "span",
             { class: "dq-mval" },
@@ -317,6 +339,9 @@ function metricRow(ctx: Ctx, r: ElementResult): Element {
                 )
               : null,
             cov ? h("span", { class: "dq-sr" }, ` ${cov}`) : null,
+            metric.model.missing && metric.model.missing.count > 0
+              ? h("span", { class: "dq-mcov" }, ` · ${integer(metric.model.missing.count)} missing`)
+              : null,
           ),
         ),
         metricFigure(metric, ctx.ids.next("fig"), element.display_name),
@@ -330,12 +355,9 @@ function metricRow(ctx: Ctx, r: ElementResult): Element {
     h(
       "div",
       { class: "dq-msum dq-msum--static" },
-      sparkline(null, null, ROW_SPARK, `${element.display_name}: no values.`),
-      h("span", { class: "dq-mval" }, shortMark(r) ?? h("b", { class: "dq-num" }, DASH)),
+      sparkline(null, null, ROW_SPARK, `${element.display_name}: no values.`, true),
+      h("span", { class: "dq-mval" }, ownShort(r) ?? h("b", { class: "dq-num" }, DASH)),
     ),
-    r.sentence !== null && r.state !== "measured"
-      ? h("p", { class: "dq-mnote" }, stateMark(r))
-      : null,
   );
 }
 
@@ -350,6 +372,9 @@ function metricsTile(ctx: Ctx): Element {
     "dq-c12",
     ctx.ids,
     h("div", { class: "dq-mrows" }, ...rows.map((r) => metricRow(ctx, r))),
+    // Every state sentence of the card, each once: the rings and line noise show only their glyph
+    // and word, so their sentences are said here too.
+    stateNotes(ctx.card.elements),
   );
 }
 

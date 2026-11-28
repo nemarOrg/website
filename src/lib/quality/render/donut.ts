@@ -1,6 +1,7 @@
 /**
  * D1, Coverage: a donut of the recordings that succeeded, failed and were skipped, from the stored
- * counts, the succeeded count in its center. Hand-built SVG (ADR 0007); a circle of circumference
+ * counts; the caller prints the succeeded count in its center as text (legible at the site's
+ * smallest size, which text inside a 36-unit view box would not be). Hand-built SVG (ADR 0007); a circle of circumference
  * 100 so each segment's dash is its share. With no counts it is a dashed placeholder ring.
  */
 
@@ -47,27 +48,6 @@ export function donut(counts: DonutCounts | null, label: string): Element {
       );
       offset += share;
     }
-  }
-  children.push(
-    h(
-      "text",
-      {
-        class: "dq-donut-center",
-        x: 18,
-        y: counts === null ? 19.5 : 18.5,
-        "text-anchor": "middle",
-      },
-      counts === null ? "–" : String(counts.passed),
-    ),
-  );
-  if (counts !== null) {
-    children.push(
-      h(
-        "text",
-        { class: "dq-donut-sub", x: 18, y: 24, "text-anchor": "middle" },
-        `of ${counts.total}`,
-      ),
-    );
   }
   return h(
     "svg",

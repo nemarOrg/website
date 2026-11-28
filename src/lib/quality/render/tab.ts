@@ -67,7 +67,11 @@ export function dataQualityTree(page: QualityPage, prefix: string): Element {
             { class: `dq-pre-line dq-item--${r.state}`, "data-element": r.element.id },
             preGlyph(r),
             nameWithTip(r.element, ids),
-            r.sentence ? h("span", { class: "dq-pre-sentence" }, r.sentence) : null,
+            r.sentence
+              ? h("span", { class: "dq-pre-sentence" }, r.sentence)
+              : r.value !== null
+                ? h("span", { class: "dq-pre-sentence" }, qualityCopy(`value.${r.value}`))
+                : null,
           ),
         ),
       ),

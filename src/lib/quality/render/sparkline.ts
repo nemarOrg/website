@@ -22,11 +22,15 @@ export function sparkline(
   median: number | null,
   size: SparkSize,
   label: string,
+  fill = false,
 ): Element {
   const { width, height } = size;
+  // A filling sparkline stretches with its column (preserveAspectRatio none), so it carries no
+  // text: the caller prints the missing count beside it.
   const hasMissing = model?.missing != null && model.missing.count > 0;
+  const missingRoom = hasMissing ? (fill ? 10 : MISSING_ROOM) : 0;
   const x0 = PIP + GAP;
-  const x1 = width - PIP - GAP - (hasMissing ? MISSING_ROOM : 0);
+  const x1 = width - PIP - GAP - missingRoom;
   const base = height - 1;
   const children: Child[] = [
     h("rect", {
@@ -73,28 +77,40 @@ export function sparkline(
       children.push(h("line", { class: "dq-spark-median", x1: mx, y1: 0, x2: mx, y2: height }));
     }
     if (hasMissing && model.missing) {
-      const mx = width - MISSING_ROOM + 2;
+      const mx = width - missingRoom + 2;
       children.push(
         h("rect", { class: "dq-pip dq-pip--missing", x: mx, y: base - 6, width: 6, height: 6 }),
         h("line", { class: "dq-pip-hatch", x1: mx, y1: base, x2: mx + 6, y2: base - 6 }),
-        h(
-          "text",
-          { class: "dq-pip-count", x: mx + 8, y: base, "text-anchor": "start" },
-          String(model.missing.count),
-        ),
       );
+      if (!fill) {
+        children.push(
+          h(
+            "text",
+            { class: "dq-pip-count", x: mx + 8, y: base, "text-anchor": "start" },
+            String(model.missing.count),
+          ),
+        );
+      }
     }
   }
   return h(
     "svg",
-    {
-      class: "dq-spark",
-      viewBox: `0 0 ${width} ${height}`,
-      width,
-      height,
-      role: "img",
-      "aria-label": label,
-    },
+    fill
+      ? {
+          class: "dq-spark dq-spark--fill",
+          viewBox: `0 0 ${width} ${height}`,
+          preserveAspectRatio: "none",
+          role: "img",
+          "aria-label": label,
+        }
+      : {
+          class: "dq-spark",
+          viewBox: `0 0 ${width} ${height}`,
+          width,
+          height,
+          role: "img",
+          "aria-label": label,
+        },
     ...children,
   );
 }
