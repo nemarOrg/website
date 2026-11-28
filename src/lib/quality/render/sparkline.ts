@@ -25,10 +25,10 @@ export function sparkline(
   fill = false,
 ): Element {
   const { width, height } = size;
-  // A filling sparkline stretches with its column (preserveAspectRatio none), so it carries no
-  // text: the caller prints the missing count beside it.
-  const hasMissing = model?.missing != null && model.missing.count > 0;
-  const missingRoom = hasMissing ? (fill ? 10 : MISSING_ROOM) : 0;
+  // A filling sparkline stretches with its column (preserveAspectRatio none), so it draws no
+  // missing pip, which would stretch: the caller prints a fixed-size pip and the count beside it.
+  const hasMissing = !fill && model?.missing != null && model.missing.count > 0;
+  const missingRoom = hasMissing ? MISSING_ROOM : 0;
   const x0 = PIP + GAP;
   const x1 = width - PIP - GAP - missingRoom;
   const base = height - 1;
@@ -82,15 +82,13 @@ export function sparkline(
         h("rect", { class: "dq-pip dq-pip--missing", x: mx, y: base - 6, width: 6, height: 6 }),
         h("line", { class: "dq-pip-hatch", x1: mx, y1: base, x2: mx + 6, y2: base - 6 }),
       );
-      if (!fill) {
-        children.push(
-          h(
-            "text",
-            { class: "dq-pip-count", x: mx + 8, y: base, "text-anchor": "start" },
-            String(model.missing.count),
-          ),
-        );
-      }
+      children.push(
+        h(
+          "text",
+          { class: "dq-pip-count", x: mx + 8, y: base, "text-anchor": "start" },
+          String(model.missing.count),
+        ),
+      );
     }
   }
   return h(

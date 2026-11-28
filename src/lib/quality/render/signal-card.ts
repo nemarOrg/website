@@ -16,6 +16,7 @@ import { type Child, type Element, h } from "../../quality-views/tree";
 import type { ElementResult, SignalCard } from "../axes";
 import { qualityCopy } from "../copy";
 import type { InventoryElement } from "../inventory";
+import { siteCopy } from "../site-copy";
 import { donut } from "./donut";
 import type { Ids } from "./ids";
 import { nameWithTip } from "./info-tip";
@@ -75,10 +76,10 @@ function coverageTile(ctx: Ctx): Element {
   const donutLabel = c
     ? label(
         qualityCopy("coverage.recordings", { count: c.passed, total: c.total }),
-        `${c.failed} failed`,
-        `${c.skipped} skipped`,
+        siteCopy("aria.failed", { count: c.failed }),
+        siteCopy("aria.skipped", { count: c.skipped }),
       )
-    : "Coverage: no counts.";
+    : siteCopy("aria.no_counts");
   const breakdown = (status: "failed" | "skipped", count: number): Child => {
     const word = status;
     if (!entry || count === 0) {
@@ -114,7 +115,7 @@ function coverageTile(ctx: Ctx): Element {
           "span",
           { class: "dq-donut-label", "aria-hidden": "true" },
           h("b", {}, c ? integer(c.passed) : DASH),
-          c ? h("small", {}, `of ${c.total}`) : null,
+          c ? h("small", {}, siteCopy("note.of_total", { total: c.total })) : null,
         ),
       ),
       h(
@@ -139,7 +140,11 @@ function coverageTile(ctx: Ctx): Element {
           breakdown("skipped", c?.skipped ?? 0),
         ),
         entry && entry.not_processed_truncated > 0
-          ? h("li", { class: "dq-more" }, `+${integer(entry.not_processed_truncated)} not listed`)
+          ? h(
+              "li",
+              { class: "dq-more" },
+              siteCopy("note.not_listed", { count: entry.not_processed_truncated }),
+            )
           : null,
       ),
     ),
@@ -159,9 +164,13 @@ function ringLabel(element: InventoryElement, metric: MetricSummary): string {
   const d = metric.distribution;
   return label(
     element.display_name,
-    `median ${stored(d.median)} ${d.unit}`,
-    `observed range ${stored(metric.range.min)}–${stored(metric.range.max)} ${d.unit}`,
-    `${integer(d.n)} values`,
+    siteCopy("aria.median", { value: stored(d.median), unit: d.unit }),
+    siteCopy("aria.observed_range", {
+      min: stored(metric.range.min),
+      max: stored(metric.range.max),
+      unit: d.unit,
+    }),
+    siteCopy("aria.values", { count: d.n }),
   );
 }
 
@@ -170,8 +179,8 @@ function sparkLabel(element: InventoryElement, metric: MetricSummary): string {
   const d = metric.distribution;
   return label(
     element.display_name,
-    `histogram of ${integer(d.n)} values`,
-    `median ${stored(d.median)} ${d.unit}`,
+    siteCopy("aria.histogram", { count: d.n }),
+    siteCopy("aria.median", { value: stored(d.median), unit: d.unit }),
   );
 }
 
@@ -224,7 +233,7 @@ function typicalTile(ctx: Ctx): Element {
     return h(
       "div",
       { class: "dq-ringcell" },
-      ring(null, `${element.display_name}: no value.`),
+      ring(null, siteCopy("aria.no_value", { name: element.display_name })),
       name,
       h("span", { class: "dq-ring-line" }, ownShort(r) ?? DASH),
       h("span", { class: "dq-ring-line" }, DASH),
@@ -292,7 +301,9 @@ function lineNoiseTile(ctx: Ctx): Element | null {
       metric?.model ?? null,
       d?.median ?? null,
       NOISE_SPARK,
-      metric ? sparkLabel(element, metric) : `${element.display_name}: no values.`,
+      metric
+        ? sparkLabel(element, metric)
+        : siteCopy("aria.no_values", { name: element.display_name }),
     ),
     metric
       ? h(
@@ -300,7 +311,7 @@ function lineNoiseTile(ctx: Ctx): Element | null {
           { class: "dq-cov" },
           coverageText(element, r.coverage),
           overflow > 0 && lastEdge !== undefined
-            ? ` · ${integer(overflow)} above ${displayValue(element, lastEdge)}`
+            ? ` · ${siteCopy("note.above", { count: overflow, edge: displayValue(element, lastEdge) })}`
             : null,
         )
       : ownShort(r),
@@ -340,7 +351,13 @@ function metricRow(ctx: Ctx, r: ElementResult): Element {
               : null,
             cov ? h("span", { class: "dq-sr" }, ` ${cov}`) : null,
             metric.model.missing && metric.model.missing.count > 0
-              ? h("span", { class: "dq-mcov" }, ` · ${integer(metric.model.missing.count)} missing`)
+              ? h(
+                  "span",
+                  { class: "dq-mcov dq-missing" },
+                  " ",
+                  h("span", { class: "dq-missing-pip", "aria-hidden": "true" }),
+                  siteCopy("note.missing", { count: metric.model.missing.count }),
+                )
               : null,
           ),
         ),
@@ -355,7 +372,13 @@ function metricRow(ctx: Ctx, r: ElementResult): Element {
     h(
       "div",
       { class: "dq-msum dq-msum--static" },
-      sparkline(null, null, ROW_SPARK, `${element.display_name}: no values.`, true),
+      sparkline(
+        null,
+        null,
+        ROW_SPARK,
+        siteCopy("aria.no_values", { name: element.display_name }),
+        true,
+      ),
       h("span", { class: "dq-mval" }, ownShort(r) ?? h("b", { class: "dq-num" }, DASH)),
     ),
   );

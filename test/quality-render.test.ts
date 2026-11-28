@@ -177,10 +177,15 @@ describe("a shown summary", () => {
     expect(names).toEqual(expected);
   });
 
-  it("draws a missing value as its own hatched pip with its count", () => {
-    const pips = byClass(card, "dq-pip--missing");
-    expect(pips.length).toBeGreaterThan(0);
-    expect(byClass(card, "dq-mcov").map(textOf)).toContain(" · 1 missing");
+  it("draws a missing value as its own fixed-size pip with its count, outside the stretched histogram", () => {
+    const missing = byClass(card, "dq-missing");
+    expect(missing.map(textOf)).toContain(" 1 missing");
+    expect(byClass(missing[0], "dq-missing-pip")).toHaveLength(1);
+    for (const svg of byClass(card, "dq-spark--fill")) {
+      expect(byClass(svg, "dq-pip--missing"), "a stretched histogram draws no missing pip").toEqual(
+        [],
+      );
+    }
   });
 
   it("puts a value off the 0 to 100 scale in the row form, never a ring", () => {
