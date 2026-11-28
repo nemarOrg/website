@@ -6,9 +6,10 @@
  *
  * It pins, for a shown summary, a partial one (3 of 6 processed: the spread fixture is both), one
  * not processed and a MEG dataset, at 390 and 1280 px in light and dark: no horizontal page scroll;
- * at 1280 px the first row at most 300 px tall and Metadata and Annotation side by side; at 390 px
- * one column; ring label blocks of equal height; and an (i) that opens on focus, stays on hover and
- * closes with Escape. With `E2E_SHOTS=<dir>` it also saves a screenshot of each case.
+ * at 1280 px the tiles paired (Coverage and Line noise in a first row at most 300 px tall) and
+ * Metadata and Annotation side by side; at 390 px one column; every name on one line with its (i);
+ * not supported and not processed different in their computed look; and an (i) that opens on
+ * focus, stays on hover, closes with Escape and stays closed while the pointer moves into its tip. With `E2E_SHOTS=<dir>` it also saves a screenshot of each case.
  *
  * The page is the dev server's `robots.txt`, a same-origin document that needs no API. Run with
  * `bun run test:e2e e2e/data-quality-tab.spec.ts`.
@@ -69,6 +70,7 @@ async function load(page: Page, kase: keyof typeof CASES, theme: "light" | "dark
         currentVersion: "v1.0.0",
         integrity: { dataComplete: 1, bytesPresent: 1000, fileSize: 1000 },
         mirror: false,
+        notPublic: false,
       });
       document.body.innerHTML = `<main style="max-inline-size:800px;margin:0 auto;padding:16px"><div style="padding:20px;border:1px solid var(--color-border);border-radius:12px">${toHtml(dataQualityTree(page, "t"))}</div></main>`;
       document.body.style.background = "var(--color-bg)";
@@ -106,21 +108,53 @@ for (const width of [390, 1280]) {
         const row = page.locator(".dq-row > .dq-panel");
         const [meta, anno] = [(await row.nth(0).boundingBox())!, (await row.nth(1).boundingBox())!];
         if (width === 1280) {
-          // Row 1 is one row of three tiles, at most 300 px tall.
+          // In the page's main column the tiles pair up (v3's narrow layout): Coverage and Line
+          // noise share row 1, at most 300 px tall; Typical recording spans the width under them.
           expect(Math.abs(boxes[0].y - boxes[2].y)).toBeLessThan(2);
-          expect(Math.max(...boxes.map((b) => b.height))).toBeLessThanOrEqual(300);
+          expect(Math.max(boxes[0].height, boxes[2].height)).toBeLessThanOrEqual(300);
+          expect(boxes[1].y).toBeGreaterThan(boxes[0].y + boxes[0].height - 1);
+          expect(boxes[1].height).toBeLessThanOrEqual(300);
           expect(Math.abs(meta.y - anno.y)).toBeLessThan(2);
           expect(anno.x).toBeGreaterThan(meta.x + meta.width - 1);
         } else {
           expect(boxes[1].y).toBeGreaterThan(boxes[0].y);
           expect(anno.y).toBeGreaterThan(meta.y);
         }
-        // Sibling ring label blocks share their height.
-        const cells = card.locator(".dq-ringcell");
-        const heights = await cells.evaluateAll((els) =>
-          els.map((el) => Math.round(el.getBoundingClientRect().height)),
+        // Every name sits on one line with its (i): the block is one line tall, and the text and
+        // the button share that line.
+        const names = await page.locator(".dq .dq-name").evaluateAll((els) =>
+          els.map((el) => {
+            const text = el.querySelector(".dq-name-text")!.getBoundingClientRect();
+            const button = el.querySelector(".dq-i")!.getBoundingClientRect();
+            return {
+              name: el.textContent,
+              height: el.getBoundingClientRect().height,
+              lines: Math.round(
+                text.height / Number.parseFloat(getComputedStyle(el).lineHeight || "20"),
+              ),
+              apart: Math.abs(text.top + text.height / 2 - (button.top + button.height / 2)),
+            };
+          }),
         );
-        if (width === 1280) expect(new Set(heights).size).toBe(1);
+        for (const n of names) {
+          expect(n.height, n.name ?? "").toBeLessThanOrEqual(26);
+          expect(n.apart, n.name ?? "").toBeLessThan(6);
+        }
+        // Not supported and not processed look different, not only by class.
+        const look = await card
+          .locator(".dq-tile")
+          .first()
+          .evaluate((el) => {
+            const style = getComputedStyle(el);
+            return { outline: style.outlineStyle, ground: style.backgroundImage };
+          });
+        if (kase === "meg") {
+          expect(look.outline).toBe("dotted");
+          expect(look.ground).toContain("repeating-linear-gradient");
+        } else if (kase === "not-processed") {
+          expect(look.outline).toBe("dashed");
+          expect(look.ground).toBe("none");
+        }
 
         if (process.env.E2E_SHOTS) {
           await page.screenshot({
@@ -140,12 +174,18 @@ test("an (i) opens on focus, stays on hover, and closes with Escape", async ({ p
   const tip = page.locator(`#${await button.getAttribute("aria-describedby")}`);
   await expect(tip).toBeHidden();
   await button.focus();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Shift+Tab");
   await expect(tip).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(tip).toBeHidden();
+  // After Escape, moving from the button into the tip's place does not reopen it.
+  await button.hover();
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  const box = (await button.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 6);
+  await expect(tip).toBeHidden();
   await button.blur();
+  await page.mouse.move(0, 0);
   await button.hover();
   await expect(tip).toBeVisible();
   await tip.hover();
