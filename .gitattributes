@@ -15,3 +15,8 @@ src/lib/quality-views/vocabulary/montages/PROVENANCE.json -linguist-generated di
 # The dataset summary's verdicts are captured from nemar-cli by
 # scripts/capture-quality-summary-fixtures.mjs; one line per case, the longest holds 201 recordings.
 test/fixtures/quality-summary/dataset-quality-verdicts.json linguist-generated=true
+# The quality inventory and its copy are copied byte for byte from nemar-cli by
+# scripts/copy-quality-views-vocabulary.mjs (nemar-cli ADR 0146); what a re-copy is reviewed by is
+# src/lib/quality/vocabulary/pin.json, which stays readable.
+src/lib/quality/vocabulary/inventory.json linguist-generated=true
+src/lib/quality/vocabulary/copy.json linguist-generated=true

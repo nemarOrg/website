@@ -58,6 +58,16 @@ export interface Dataset {
    */
   electrode_system?: string | null;
   /**
+   * Data completeness of the latest version (nemar-cli#970, `shared/contract/dataset.ts`): 1 =
+   * every manifest entry verified present at its declared size, 0 = incomplete, null = not audited
+   * yet. The Data quality tab's integrity line reads it. Optional: older backends omit it.
+   */
+  data_complete?: 0 | 1 | null;
+  /** Bytes actually present in storage (nemar-cli#970); differs from `file_size` when incomplete. */
+  bytes_present?: number | null;
+  /** The honest total file count (nemar-cli#970); absent on older backends. */
+  total_files?: number | null;
+  /**
    * HED (Hierarchical Event Descriptors) presence of the latest version
    * (nemar-cli#869): 1 = has HED annotations, 0 = checked/none, NULL = not yet
    * classified. Filterable server-side via `?has_hed=1`. Optional + nullable

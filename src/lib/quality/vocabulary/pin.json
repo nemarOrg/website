@@ -1,0 +1,23 @@
+{
+  "format": "nemar.website-vendored-quality.v1",
+  "description": "The quality contract files this site copies from nemar-cli's shared/contract/quality/, byte for byte: each file's path there, its copy here, its size and its SHA-256.",
+  "generated_by": "scripts/copy-quality-views-vocabulary.mjs",
+  "note": "Do not hand-edit; rerun the script against nemar-cli. copied_from_commit is informational: the drift test compares digests, never the commit.",
+  "item_set_version": "1.0.0",
+  "neuroschema_version": "0.7.0",
+  "copied_from_commit": "7736cb96d26d6813d0dcc6149a004a5a1c64f832",
+  "files": [
+    {
+      "path": "copy.json",
+      "copy": "src/lib/quality/vocabulary/copy.json",
+      "size": 11173,
+      "sha256": "605d22ea4816c61a45450b69ee157e6c1bc44df723f51d1a3e8afde0efb26230"
+    },
+    {
+      "path": "inventory.json",
+      "copy": "src/lib/quality/vocabulary/inventory.json",
+      "size": 37075,
+      "sha256": "9aff3106205fad5d32a425d9f4f5e98d35327483563ba20abad4cc13469fe578"
+    }
+  ]
+}

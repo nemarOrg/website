@@ -165,6 +165,10 @@ jobs:
       # (the public quality route's paths, words and bounds the dataset page's panel reads; website
       # phase W6), imported as a module with its two imports, compute-naming.ts and compute-stamp.ts.
       # Same `dev` pairing, strict, and red until nemar-cli epic #2324 reaches `dev`.
+      # test/quality-contract-drift.test.ts is a SIXTEENTH, against shared/contract/quality/SHA256SUMS.json
+      # (the quality inventory and its copy, nemar-cli ADR 0146; website#625): the copies in
+      # src/lib/quality/vocabulary/ must carry the digests it lists. Strict, red until nemar-cli
+      # epic #2524 reaches `dev`.
       - uses: actions/checkout@v4
         with:
           repository: nemarOrg/nemar-cli
@@ -195,6 +199,7 @@ jobs:
             /shared/contract/oidc-authorize.ts
             /shared/contract/private-site.ts
             /shared/contract/publication-review-copy.ts
+            /shared/contract/quality/
             /shared/contract/quality-route.ts
             /shared/oidc.ts
             /shared/publication-limits.ts
@@ -218,6 +223,7 @@ jobs:
           NEMAR_CLI_MAIL_LINKS: nemar-cli-contract/backend/src/services/mail-links.ts
           NEMAR_CLI_OIDC_AUTHORIZE_CONTRACT: nemar-cli-contract/shared/contract/oidc-authorize.ts
           NEMAR_CLI_PRIVATE_SITE_CONTRACT: nemar-cli-contract/shared/contract/private-site.ts
+          NEMAR_CLI_QUALITY_CONTRACT: nemar-cli-contract/shared/contract/quality/SHA256SUMS.json
           NEMAR_CLI_QUALITY_ROUTE: nemar-cli-contract/shared/contract/quality-route.ts
           NEMAR_CLI_QUALITY_VIEWS: nemar-cli-contract/shared/contract/neuroschema/views/SHA256SUMS.json
           NEMAR_CLI_REVIEW_COPY: nemar-cli-contract/shared/contract/publication-review-copy.ts

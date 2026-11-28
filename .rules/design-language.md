@@ -185,6 +185,31 @@ Two deliberate near-overlaps, documented so they don't read as bugs: EMG
 "other" modality and "unknown" license both use slate. They never co-occur
 (modality vs license live in different rows / contexts).
 
+#### Quality states and ICLabel classes
+
+The Data quality tab (`src/lib/quality/`, `src/styles/data-quality.css`) draws neuroschema's quality
+states with a glyph, a word and a look (`ui-data-display.md` rule 9); these tokens are its only new
+colors. They are **never** tag colors, and no tag uses them.
+
+| Token | Light | Meaning |
+|---|---|---|
+| `--q-placeholder` | gray | marks of a grayed plot: dashed ring, flat histogram track |
+| `--q-placeholder-track` | pale gray | the ground of a grayed plot |
+| `--q-hatch` | light gray | stripes of a not-supported ground (hatched, dotted outline) |
+| `--q-danger` | red | the failed glyph; `--color-danger`, lifted in dark so the mark clears 3:1 |
+| `--iclabel-brain` | blue | ICLabel class Brain |
+| `--iclabel-muscle` | orange | ICLabel class Muscle |
+| `--iclabel-eye` | green | ICLabel class Eye |
+| `--iclabel-heart` | red | ICLabel class Heart |
+| `--iclabel-line-noise` | olive | ICLabel class Line noise |
+| `--iclabel-channel-noise` | wine | ICLabel class Channel noise |
+| `--iclabel-other` | slate | ICLabel class Other |
+
+The other state looks reuse `--color-success`, `--color-warning` and `--q-danger` as status marks
+only (a glyph, a coverage segment), never as a tile's ground or border. The ICLabel set was picked
+apart from the modality family; each clears 3:1 on `--color-bg` in both themes
+(test/quality-state-tokens.test.ts).
+
 ### Underline tabs
 
 Shape: button or link, no background, no border, 2 px `border-block-end`
