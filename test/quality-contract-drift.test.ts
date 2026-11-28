@@ -233,7 +233,9 @@ describe.skipIf(SHOULD_SKIP)("the pin against nemar-cli's quality contract", () 
     const dir = (SUMS_PATH as string).replace(/\/[^/]*$/, "");
     for (const file of pin.files) {
       const path = `${dir}/${file.path}`;
-      if (!fs.existsSync(path)) continue;
+      expect(fs.existsSync(path), `${path}: listed by nemar-cli, missing beside its list`).toBe(
+        true,
+      );
       expect(await sha256Hex(fs.readFileSync(path)), path).toBe(file.sha256);
     }
   });
