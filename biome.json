@@ -13,6 +13,7 @@
       ".wrangler",
       "src/lib/eeg-viewer/hed-vocab.json",
       "src/lib/quality-views/vocabulary",
+      "src/lib/quality/vocabulary",
       "test/fixtures/quality-views/vectors"
     ]
   },
