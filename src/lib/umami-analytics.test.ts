@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import ACTION_BAR from "../components/ActionBar.astro?raw";
+import SEARCH_BAR from "../components/SearchBar.astro?raw";
 import BASE_LAYOUT from "../layouts/Base.astro?raw";
+import HOME_PAGE from "../pages/index.astro?raw";
 import {
   ANALYTICS_EXCLUDED_PATHS,
   UMAMI_EVENT_NAMES,
@@ -61,6 +64,11 @@ describe("anonymous Umami tracking contract", () => {
       "viewer_interaction",
       "upload_started",
       "upload_completed",
+      "download_dialog_open",
+      "download_command_copy",
+      "compute_command_copy",
+      "discover_search",
+      "docs_open",
     ]);
   });
 });
@@ -93,5 +101,72 @@ describe("pages that never load analytics (nemar-cli ADR 0132)", () => {
     expect(source).toMatch(
       /const eligible = \(\): boolean =>\s*!isAnalyticsExcludedPath\(window\.location\.pathname\) &&/,
     );
+  });
+});
+
+describe("download, compute, docs and search events", () => {
+  const eventAttribute = /data-nemar-analytics-event="([a-z_]+)"/g;
+  const tags = (source: string, name: string): string[] =>
+    [...source.matchAll(/<(?:a|button)\b[^>]*>/g)]
+      .map((match) => match[0])
+      .filter((tag) => tag.includes(`data-nemar-analytics-event="${name}"`));
+
+  it("accepts each new name on the allowlist, in order after the existing five", () => {
+    expect(UMAMI_EVENT_NAMES.slice(5)).toEqual([
+      "download_dialog_open",
+      "download_command_copy",
+      "compute_command_copy",
+      "discover_search",
+      "docs_open",
+    ]);
+  });
+
+  it("only ever puts allowlisted names in the markup, so the click delegation can track them", () => {
+    for (const source of [ACTION_BAR, SEARCH_BAR, HOME_PAGE]) {
+      for (const [, name] of source.matchAll(eventAttribute)) {
+        expect(UMAMI_EVENT_NAMES as readonly string[]).toContain(name);
+      }
+    }
+  });
+
+  it("opens the download dialog from the Download button only", () => {
+    const opener = tags(ACTION_BAR, "download_dialog_open");
+    expect(opener).toHaveLength(1);
+    expect(opener[0]).toContain("data-download-stub");
+  });
+
+  it("counts each command copy button once, under the dialog it sits in", () => {
+    const download = tags(ACTION_BAR, "download_command_copy");
+    const compute = tags(ACTION_BAR, "compute_command_copy");
+    expect(download).toHaveLength(4);
+    expect(compute).toHaveLength(1);
+    const copyButtons = [...ACTION_BAR.matchAll(/<button[^>]*class="dl-cmd__copy"[^>]*>/g)];
+    expect(copyButtons).toHaveLength(download.length + compute.length);
+    for (const [tag] of copyButtons) {
+      expect(tag.match(eventAttribute), tag).toHaveLength(1);
+    }
+  });
+
+  it("marks the documentation links and nothing else with docs_open", () => {
+    const docs = tags(ACTION_BAR, "docs_open");
+    expect(docs).toHaveLength(6);
+    for (const tag of docs)
+      expect(tag).toMatch(/href=\{(?:downloadGuideUrl|installUrl|`\$\{downloadGuideUrl\})/);
+  });
+
+  it("does not track the Download zip link: the server already counts archive downloads", () => {
+    const archive = [...ACTION_BAR.matchAll(/<a\b[^>]*href=\{archiveUrl\}[^>]*>/g)];
+    expect(archive).toHaveLength(1);
+    expect(archive[0][0]).not.toContain("data-nemar-analytics-event");
+  });
+
+  it("counts the home search by its own form's submit and /discover by the SearchBar script", () => {
+    expect(HOME_PAGE).toMatch(/querySelector\(".hero__search"\)\?\.addEventListener\("submit"/);
+    expect(SEARCH_BAR).toContain("isSearchSubmit(event.submitter, document.activeElement)");
+    expect(SEARCH_BAR).toContain('class="searchbar__submit"');
+    expect(SEARCH_BAR).toContain("data-searchbar-input");
+    // Name only: the query never reaches the tracking call.
+    expect(SEARCH_BAR).toContain('track("discover_search")');
+    expect(HOME_PAGE).toContain('track("discover_search")');
   });
 });

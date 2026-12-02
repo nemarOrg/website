@@ -100,7 +100,7 @@ const computePageHref = appUrl("/compute", requestHost);
 ---
 
 <div class="actions">
-  <button class="action action--primary" type="button" data-download-stub>
+  <button class="action action--primary" type="button" data-download-stub data-nemar-analytics-event="download_dialog_open">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
     </svg>
@@ -197,7 +197,7 @@ const computePageHref = appUrl("/compute", requestHost);
     {archiveSkipReason
       ? `${archiveSkipReason}. Choose a download method below; resume support depends on each file's storage type.`
       : "Pick a method. Large datasets skip the zip; resume support depends on each file's storage type."}
-    {" "}<a href={downloadGuideUrl} rel="external">Full download guide →</a>
+    {" "}<a href={downloadGuideUrl} rel="external" data-nemar-analytics-event="docs_open">Full download guide →</a>
   </p>
 
   <ol class="compute-dialog__steps">
@@ -217,11 +217,11 @@ const computePageHref = appUrl("/compute", requestHost);
       <strong>NEMAR CLI <span class="rec-badge">recommended</span></strong>
       <p>
         Pulls the pinned version + annexed data and resumes cleanly.
-        <a href={installUrl} rel="external">Install nemar-cli →</a>
+        <a href={installUrl} rel="external" data-nemar-analytics-event="docs_open">Install nemar-cli →</a>
       </p>
       <div class="dl-cmd">
         <pre><code>{cliCmd}</code></pre>
-        <button class="dl-cmd__copy" type="button" data-copy-text={cliCmd} aria-label="Copy nemar-cli command">Copy</button>
+        <button class="dl-cmd__copy" type="button" data-copy-text={cliCmd} data-nemar-analytics-event="download_command_copy" aria-label="Copy nemar-cli command">Copy</button>
       </div>
     </li>
 
@@ -230,11 +230,11 @@ const computePageHref = appUrl("/compute", requestHost);
         <strong>DataLad</strong>
         <p>
           Clone the dataset repo and fetch file content on demand.
-          <a href={`${downloadGuideUrl}#datalad`} rel="external">Docs →</a>
+          <a href={`${downloadGuideUrl}#datalad`} rel="external" data-nemar-analytics-event="docs_open">Docs →</a>
         </p>
         <div class="dl-cmd">
           <pre><code>{dataladCmd}</code></pre>
-          <button class="dl-cmd__copy" type="button" data-copy-text={dataladCmd} aria-label="Copy DataLad commands">Copy</button>
+          <button class="dl-cmd__copy" type="button" data-copy-text={dataladCmd} data-nemar-analytics-event="download_command_copy" aria-label="Copy DataLad commands">Copy</button>
         </div>
       </li>
     )}
@@ -244,11 +244,11 @@ const computePageHref = appUrl("/compute", requestHost);
         <strong>git-annex</strong>
         <p>
           Plain git + git-annex against the dataset repo.
-          <a href={`${downloadGuideUrl}#git-annex`} rel="external">Docs →</a>
+          <a href={`${downloadGuideUrl}#git-annex`} rel="external" data-nemar-analytics-event="docs_open">Docs →</a>
         </p>
         <div class="dl-cmd">
           <pre><code>{annexCmd}</code></pre>
-          <button class="dl-cmd__copy" type="button" data-copy-text={annexCmd} aria-label="Copy git-annex commands">Copy</button>
+          <button class="dl-cmd__copy" type="button" data-copy-text={annexCmd} data-nemar-analytics-event="download_command_copy" aria-label="Copy git-annex commands">Copy</button>
         </div>
       </li>
     )}
@@ -260,11 +260,11 @@ const computePageHref = appUrl("/compute", requestHost);
         supported for annex-backed entries; git-tracked files are served as full bodies. Real chunk-only
         byte delivery still awaits isolated, non-synthetic acceptance. Needs
         <code>curl</code>, <code>jq</code>, <code>wget</code> (or rclone/aria2c).
-        <a href={`${downloadGuideUrl}#direct-download`} rel="external">Docs →</a>
+        <a href={`${downloadGuideUrl}#direct-download`} rel="external" data-nemar-analytics-event="docs_open">Docs →</a>
       </p>
       <div class="dl-cmd">
         <pre><code>{directCmd}</code></pre>
-        <button class="dl-cmd__copy" type="button" data-copy-text={directCmd} aria-label="Copy direct-download commands">Copy</button>
+        <button class="dl-cmd__copy" type="button" data-copy-text={directCmd} data-nemar-analytics-event="download_command_copy" aria-label="Copy direct-download commands">Copy</button>
       </div>
     </li>
   </ol>
@@ -290,7 +290,7 @@ const computePageHref = appUrl("/compute", requestHost);
             <strong>{step.heading}</strong>
             {step.lead && <p>{step.lead}</p>}
             {step.link?.kind === "install" && (
-              <p><a href={installUrl} rel="external">{step.link.label}</a></p>
+              <p><a href={installUrl} rel="external" data-nemar-analytics-event="docs_open">{step.link.label}</a></p>
             )}
             {step.link?.kind === "request_access" && (
               <p><a href={requestAccessHref}>{step.link.label}</a></p>
@@ -301,7 +301,7 @@ const computePageHref = appUrl("/compute", requestHost);
                 {row.explanation && <p>{row.explanation}</p>}
                 <div class="dl-cmd">
                   <pre tabindex="0"><code>{row.command}</code></pre>
-                  <button class="dl-cmd__copy" type="button" data-copy-text={row.command} aria-label={`Copy: ${row.label}`}>Copy</button>
+                  <button class="dl-cmd__copy" type="button" data-nemar-analytics-event="compute_command_copy" data-copy-text={row.command} aria-label={`Copy: ${row.label}`}>Copy</button>
                 </div>
               </div>
             ))}
