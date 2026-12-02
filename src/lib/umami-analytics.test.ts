@@ -3,6 +3,7 @@ import ACTION_BAR from "../components/ActionBar.astro?raw";
 import SEARCH_BAR from "../components/SearchBar.astro?raw";
 import BASE_LAYOUT from "../layouts/Base.astro?raw";
 import HOME_PAGE from "../pages/index.astro?raw";
+import AI_MODE_CLIENT from "./ai-mode-search-client.ts?raw";
 import {
   ANALYTICS_EXCLUDED_PATHS,
   UMAMI_EVENT_NAMES,
@@ -69,6 +70,10 @@ describe("anonymous Umami tracking contract", () => {
       "compute_command_copy",
       "discover_search",
       "docs_open",
+      "ai_overview_shown",
+      "ai_follow_up",
+      "ai_mode_on",
+      "ai_mode_off",
     ]);
   });
 });
@@ -118,6 +123,10 @@ describe("download, compute, docs and search events", () => {
       "compute_command_copy",
       "discover_search",
       "docs_open",
+      "ai_overview_shown",
+      "ai_follow_up",
+      "ai_mode_on",
+      "ai_mode_off",
     ]);
   });
 
@@ -168,5 +177,16 @@ describe("download, compute, docs and search events", () => {
     // Name only: the query never reaches the tracking call.
     expect(SEARCH_BAR).toContain('track("discover_search")');
     expect(HOME_PAGE).toContain('track("discover_search")');
+  });
+
+  it("counts AI Mode by name only: a fresh overview once per page, a follow-up, and the toggle", () => {
+    expect(AI_MODE_CLIENT).toContain('track("ai_overview_shown")');
+    expect(AI_MODE_CLIENT).toMatch(/answerCounted/);
+    expect(AI_MODE_CLIENT).toContain('if (took) this.win.nemarAnalytics?.track("ai_follow_up")');
+    expect(AI_MODE_CLIENT).toContain('track(on ? "ai_mode_on" : "ai_mode_off")');
+    // No call passes anything but a fixed name.
+    for (const [call] of AI_MODE_CLIENT.matchAll(/nemarAnalytics\?\.track\([^)]*\)/g)) {
+      expect(call).toMatch(/track\((?:"[a-z_]+"|on \? "ai_mode_on" : "ai_mode_off")\)/);
+    }
   });
 });

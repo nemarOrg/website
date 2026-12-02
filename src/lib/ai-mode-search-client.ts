@@ -282,6 +282,8 @@ class OverviewPanel {
       this.win as unknown as AiModeWindow,
       seedText(this.request.query, state.answer, this.win.location.origin),
     );
+    // Name only, never the query or the answer.
+    if (took) this.win.nemarAnalytics?.track("ai_follow_up");
     // The status element is in the page from the panel's draw, empty, so its text is announced.
     const note = this.section.querySelector<HTMLElement>("[data-ai-follow-up-failed]");
     if (note) note.textContent = took ? "" : FOLLOW_UP_FAILED;
@@ -421,10 +423,16 @@ export function initAiModeSearch(win: Window, doc: Document): void {
         doc,
         fieldOf(ready[0])?.querySelector<HTMLInputElement>("input[type=search]") ?? null,
       );
+      // One count per search page: a kept answer shown again after an off and on is not a new one.
+      let answerCounted = false;
       const panel =
         section && request
           ? new OverviewPanel(win, doc, section, request, endpoint, (state) => {
               if (state.kind === "refused") hint.refuse(request.query);
+              if (state.kind === "answer" && !answerCounted) {
+                answerCounted = true;
+                win.nemarAnalytics?.track("ai_overview_shown");
+              }
             })
           : null;
 
@@ -444,6 +452,8 @@ export function initAiModeSearch(win: Window, doc: Document): void {
         if (field) field.dataset.aiReady = "";
         toggle.addEventListener("click", () => {
           const on = toggle.getAttribute("aria-pressed") !== "true";
+          // AI Mode is on by default, so a reader's choice is counted both ways.
+          win.nemarAnalytics?.track(on ? "ai_mode_on" : "ai_mode_off");
           setAiModeSearch(pageWindow, on);
           apply(on);
         });
