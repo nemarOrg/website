@@ -873,6 +873,14 @@ Astro.response.headers.set(
 </style>
 
 <script>
+  // The hero search is a form of its own, so every submit of it is a search. Name only, never the
+  // query (the /discover box is counted by src/components/SearchBar.astro).
+  document.querySelector(".hero__search")?.addEventListener("submit", () => {
+    window.nemarAnalytics?.track("discover_search");
+  });
+</script>
+
+<script>
   // Drifting star canvas — a small dependency-free particle field that mirrors
   // the legacy nemar.org particles.js feel: ~40–190 soft-blue dots (density-
   // based, ~w×h/10000, capped) that drift to random places and twinkle
