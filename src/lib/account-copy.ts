@@ -419,6 +419,9 @@ export const ACCOUNT_COPY = {
   "gap.field.given_name.label": "Given name",
   "gap.field.family_name.label": "Family name",
   "gap.field.orcid_verified.label": "Verified ORCID iD",
+  // Compute access asks for an ORCID sign-in, which an attested iD lacks (nemar-cli #2098; ADR 0106,
+  // amendment of 2026-12-02). Set on the `orcid_verified` row's surfaces: linking signs in.
+  "gap.field.orcid_signed_in.label": "An ORCID sign-in",
   "gap.field.github_username.label": "GitHub handle",
   "gap.field.city.label": "City",
   "gap.field.country.label": "Country",

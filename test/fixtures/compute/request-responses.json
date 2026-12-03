@@ -1,7 +1,7 @@
 {
   "_provenance": {
     "command": "NEMAR_CLI_DIR=<nemar-cli checkout> bun scripts/capture-compute-fixtures.mjs",
-    "nemar_cli_commit": "3a869903",
+    "nemar_cli_commit": "c8caa834",
     "route": "POST /users/me/compute-access/request",
     "note": "Real route over a real migrated database. Only requested_at of the two success bodies is pinned to a fixed value. Emails are @example.org."
   },
@@ -41,7 +41,7 @@
       "error": "orcid_not_proven",
       "message": "Prove your ORCID iD by signing in with ORCID before requesting compute access",
       "missing": [
-        "orcid_verified"
+        "orcid_signed_in"
       ]
     }
   },
