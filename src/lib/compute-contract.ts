@@ -47,8 +47,9 @@ export const COMPUTE_JOB_SOURCES = ["cli", "web", "partner", "pipeline"] as cons
 
 export type ComputeJobSource = (typeof COMPUTE_JOB_SOURCES)[number];
 
-/** The groups `GET /compute/me/usage` may be grouped by. */
-export const COMPUTE_USAGE_GROUPS = ["day", "app", "partition", "source"] as const;
+/** The groups `GET /compute/me/usage` may be grouped by. `pool` (nemar-cli #2078) is the ledger
+ *  entry's own pool, `cpu` or `gpu`; the usage chart does not ask for it yet (website#495). */
+export const COMPUTE_USAGE_GROUPS = ["day", "app", "partition", "source", "pool"] as const;
 
 /** The most jobs one page of `GET /compute/me/jobs` holds, and the page when `limit` is absent. */
 export const COMPUTE_JOBS_PAGE_DEFAULT = 25;
