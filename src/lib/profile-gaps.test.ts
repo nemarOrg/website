@@ -241,7 +241,7 @@ describe("profileGaps: orcid_signed_in", () => {
   it("prints the exact sentence nemar-cli prints", () => {
     const [gap] = gapsForFields(["orcid_signed_in"]);
     expect(describeGap(gap)).toBe(
-      "An ORCID sign-in is missing: needed to request compute access. Set it in Settings or run `nemar auth profile orcid link`.",
+      "An ORCID sign-in is missing: needed to request compute access. Set it in Settings (sign in with ORCID there) or run `nemar auth profile orcid link`.",
     );
   });
 

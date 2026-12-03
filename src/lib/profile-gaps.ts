@@ -196,11 +196,11 @@ const GAP_DEFINITIONS: Record<GapField, GapDefinition> = {
     // attestation of the iD is not. The compute request refuses this gap with
     // its own code, `orcid_not_proven`. The same Settings card and the same
     // command that verify an iD also sign in with it, so the destination and
-    // the set-on halves are the `orcid_verified` row's; only the label is new.
+    // the CLI half are the `orcid_verified` row's; the web half says to sign in.
     blocks: ["compute_access"],
     href: "/settings#orcid-card",
     labelKey: "gap.field.orcid_signed_in.label",
-    webKey: "gap.field.orcid_verified.set_on.web",
+    webKey: "gap.field.orcid_signed_in.set_on.web",
     cliKey: "gap.field.orcid_verified.set_on.cli",
     // Not derivable here: whether a sign-in row exists is read by the backend
     // and deliberately not put on `/auth/me`, so the session cannot tell.
