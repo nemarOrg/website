@@ -537,7 +537,7 @@ if (tier !== "unverified") {
                 <span class="orcid__url">orcid.org/{orcid}</span>
               </a>
               {orcidVerified && (
-                <span class="orcid__verified" title="Ownership verified via ORCID sign-in">
+                <span class="orcid__verified" title="ORCID iD verified">
                   <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.2 11.3 3.3 8.4l1.1-1.1 1.8 1.8 4.3-4.3 1.1 1.1z"/></svg>
                   Verified
                 </span>
@@ -545,12 +545,12 @@ if (tier !== "unverified") {
             </div>
 
             <div class="orcid__actions">
-              <button type="button" class="linkbtn" data-orcid-relink>Change / re-link</button>
+              <button type="button" class="linkbtn" data-orcid-relink>Sign in with ORCID / re-link</button>
               <button type="button" class="linkbtn linkbtn--danger" data-orcid-unlink>Unlink</button>
             </div>
 
             <div class="confirm" data-orcid-relink-confirm hidden>
-              <p class="confirm__text">Re-linking starts an ORCID sign-in and replaces the iD above with the one you authenticate. Continue?</p>
+              <p class="confirm__text">This signs you in with ORCID and links the iD you sign in with, replacing the one above if it differs. Continue?</p>
               <div class="flow__actions">
                 <button type="button" class="btn btn--ghost" data-confirm-cancel>Cancel</button>
                 <form class="confirm__form" method="post" action="/auth/orcid/start?mode=relink&next=%2Fsettings">
