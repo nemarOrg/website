@@ -197,6 +197,15 @@ describe("HeldImportsSection", () => {
     expect(html.indexOf("on099001")).toBeLessThan(html.indexOf("on099002"));
   });
 
+  it("shows a status added after this copy as its word, keeping the list", async () => {
+    const html = await renderHeld(
+      answer({ ...body, held: [{ ...body.held[0], status: "a-new-status" }, body.held[1]] }),
+    );
+    expect(html).toContain('data-held-state="list"');
+    expect(html).toMatch(/data-held-status="a-new-status"[^>]*>a-new-status</);
+    expect(html).toMatch(/data-held-status="blocked"[^>]*>Blocked</);
+  });
+
   it("says none are held for an empty list", async () => {
     const html = await renderHeld(answer({ generated_at: "x", held: [] }));
     expect(html).toContain('data-held-state="empty"');

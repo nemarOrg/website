@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   HELD_CAUSES,
   HELD_CAUSE_LABELS,
+  HELD_STATUSES,
+  HELD_STATUS_LABELS,
   type HeldImport,
   type OpenNeuroMirrorStats,
   fetchHeldImports,
@@ -9,6 +11,7 @@ import {
   formatHours,
   formatShare,
   heldCauseLabel,
+  heldStatusLabel,
   loadMirrorCard,
   mirrorCardView,
   readHeldImports,
@@ -291,8 +294,11 @@ describe("fetchHeldImports", () => {
     expect(readHeldImports({ generated_at: "x" })).toBeNull();
   });
 
-  it("readHeldImports accepts a full row and a cause added after this copy", () => {
+  it("readHeldImports accepts a full row, and a status or cause added after this copy", () => {
     expect(readHeldImports({ generated_at: "x", held: [held()] })).not.toBeNull();
+    expect(
+      readHeldImports({ generated_at: "x", held: [{ ...held(), status: "a-new-status" }] }),
+    ).not.toBeNull();
     expect(
       readHeldImports({ generated_at: "x", held: [{ ...held(), cause: "a-new-cause" }] }),
     ).not.toBeNull();
@@ -300,7 +306,8 @@ describe("fetchHeldImports", () => {
 
   it.each([
     ["a request id given as text", { request_id: "12" }],
-    ["a status outside its list", { status: "approved" }],
+    ["an empty status", { status: "" }],
+    ["a numeric status", { status: 2 }],
     ["an empty cause", { cause: "" }],
     ["a numeric held detail", { held_detail: 3 }],
     ["a numeric screen state", { screen_state: 1 }],
@@ -312,6 +319,12 @@ describe("fetchHeldImports", () => {
 });
 
 describe("held cause labels", () => {
+  it("label every status, and show an unlisted status as itself", () => {
+    expect(Object.keys(HELD_STATUS_LABELS).sort()).toEqual([...HELD_STATUSES].sort());
+    expect(heldStatusLabel("denied")).toBe("Held by the importer");
+    expect(heldStatusLabel("a-new-status")).toBe("a-new-status");
+  });
+
   it("label every cause, and show an unlisted word as itself", () => {
     expect(Object.keys(HELD_CAUSE_LABELS).sort()).toEqual([...HELD_CAUSES].sort());
     expect(heldCauseLabel("release-gate")).toBe("Release gate");

@@ -13,6 +13,7 @@ import {
   type HeldImportsResult,
   formatHours,
   heldCauseLabel,
+  heldStatusLabel,
 } from "../../lib/openneuro-mirror-api";
 
 interface Props {
@@ -66,7 +67,7 @@ const held = result.kind === "ok" ? result.response.held : [];
                 {row.held_detail && <span class="held__muted held__detail">{row.held_detail}</span>}
               </td>
               <td class="held__num" data-held-hours>{formatHours(row.hours_held)}</td>
-              <td class="held__muted">#{row.request_id} &middot; {row.status}</td>
+              <td class="held__muted">#{row.request_id} &middot; <span data-held-status={row.status}>{heldStatusLabel(row.status)}</span></td>
             </tr>
           ))}
         </tbody>

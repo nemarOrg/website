@@ -112,6 +112,36 @@ export interface HeldImportsResponse {
   held: HeldImport[];
 }
 
+/**
+ * A held row as this site reads it: the contract's `HeldImport`, except that `status` and `cause`
+ * may be words added to the contract after this copy. They are shown as their wire word rather
+ * than refusing the whole list.
+ */
+export type HeldImportRow = Omit<HeldImport, "status" | "cause"> & {
+  status: string;
+  cause: string;
+};
+
+export interface HeldImportsList {
+  generated_at: string;
+  held: HeldImportRow[];
+}
+
+/** The statuses the contract names, every one of them (checked at compile time below). */
+export const HELD_STATUSES = [
+  "requested",
+  "blocked",
+  "denied",
+] as const satisfies readonly HeldImport["status"][];
+// Fails to compile when the contract's status union gains a member this list lacks.
+const heldStatusesExhaustive: Exclude<
+  HeldImport["status"],
+  (typeof HELD_STATUSES)[number]
+> extends never
+  ? true
+  : never = true;
+void heldStatusesExhaustive;
+
 // ---------------------------------------------------------------------------
 // Words (declared once; the card and the admin section read them from here)
 // ---------------------------------------------------------------------------
@@ -137,6 +167,17 @@ export const HELD_CAUSE_LABELS: Readonly<Record<HeldCause, string>> = {
   "license-unknown": "License unknown",
   pending: "Waiting for the release",
 };
+
+/** Short admin labels for each held request status; an unlisted status is shown as its word. */
+export const HELD_STATUS_LABELS: Readonly<Record<(typeof HELD_STATUSES)[number], string>> = {
+  requested: "Requested",
+  blocked: "Blocked",
+  denied: "Held by the importer",
+};
+
+export function heldStatusLabel(status: string): string {
+  return (HELD_STATUS_LABELS as Readonly<Record<string, string>>)[status] ?? status;
+}
 
 export function heldCauseLabel(cause: string): string {
   return (HELD_CAUSE_LABELS as Readonly<Record<string, string>>)[cause] ?? cause;
@@ -182,18 +223,16 @@ export function readMirrorStats(body: unknown): OpenNeuroMirrorStats | null {
   return body as unknown as OpenNeuroMirrorStats;
 }
 
-const HELD_STATUSES: readonly string[] = ["requested", "blocked", "denied"];
-
 /**
- * One held row, every field checked. The cause is any non-empty word: a cause added to the
- * contract after this copy is shown as its wire word (`heldCauseLabel`) rather than refusing the
- * whole list.
+ * One held row, every field checked. The status and the cause are any non-empty word: one added
+ * to the contract after this copy is shown as its wire word (`heldStatusLabel`,
+ * `heldCauseLabel`) rather than refusing the whole list.
  */
-function readHeldImport(x: unknown): HeldImport | null {
+function readHeldImport(x: unknown): HeldImportRow | null {
   if (!isObj(x)) return null;
   if (typeof x.dataset_id !== "string" || x.dataset_id === "") return null;
   if (!isCount(x.request_id)) return null;
-  if (typeof x.status !== "string" || !HELD_STATUSES.includes(x.status)) return null;
+  if (typeof x.status !== "string" || x.status === "") return null;
   if (typeof x.cause !== "string" || x.cause === "") return null;
   if (typeof x.held_since !== "string") return null;
   if (typeof x.hours_held !== "number" || !Number.isFinite(x.hours_held)) return null;
@@ -210,14 +249,14 @@ function readHeldImport(x: unknown): HeldImport | null {
     )
   )
     return null;
-  return x as unknown as HeldImport;
+  return x as unknown as HeldImportRow;
 }
 
 /** The held-list body, or null when it does not have the declared shape. */
-export function readHeldImports(body: unknown): HeldImportsResponse | null {
+export function readHeldImports(body: unknown): HeldImportsList | null {
   if (!isObj(body) || typeof body.generated_at !== "string" || !Array.isArray(body.held))
     return null;
-  const held: HeldImport[] = [];
+  const held: HeldImportRow[] = [];
   for (const item of body.held) {
     const row = readHeldImport(item);
     if (!row) return null;
@@ -306,7 +345,7 @@ export async function loadMirrorCard(
 }
 
 export type HeldImportsResult =
-  | { readonly kind: "ok"; readonly response: HeldImportsResponse }
+  | { readonly kind: "ok"; readonly response: HeldImportsList }
   | { readonly kind: "not-available" }
   | { readonly kind: "error"; readonly message: string };
 
