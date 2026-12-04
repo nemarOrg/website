@@ -24,6 +24,12 @@ describe("landing page OpenNeuro mirror card", () => {
     expect(code).not.toContain("fetchMirrorStats(");
   });
 
+  it("binds that read to the value the card and the cache decision use", () => {
+    expect(code).toMatch(/const mirrorPending = loadMirrorCard\(/);
+    expect(code).toMatch(/const mirror = await mirrorPending;/);
+    expect(code.match(/const mirror\b/g)).toHaveLength(1);
+  });
+
   it("renders the card from that read", () => {
     expect(code).toMatch(/<OpenNeuroMirrorCard stats=\{mirror\.stats\} \/>/);
   });
