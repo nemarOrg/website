@@ -89,7 +89,14 @@ describe("mirrorCardView", () => {
           median_hours: null,
           p90_hours: null,
         },
-        availability: { ...stats().availability, mirrors: 4, complete: 0, unknown: 4 },
+        availability: {
+          ...stats().availability,
+          mirrors: 4,
+          complete: 0,
+          under_90_pct: 0,
+          incomplete_90_pct_or_more: 0,
+          unknown: 4,
+        },
       }),
     );
     expect(v.withinTarget).toBe("unknown");
@@ -138,6 +145,17 @@ describe("readMirrorStats", () => {
         ...stats(),
         time_to_publish: { ...stats().time_to_publish, buckets: { under_6h: 1 } },
       },
+    ],
+    [
+      "nine deciles",
+      {
+        ...stats(),
+        availability: { ...stats().availability, pct_bytes_deciles: [5, 0, 0, 0, 0, 0, 0, 5, 870] },
+      },
+    ],
+    [
+      "availability counts that do not add up to the mirrors",
+      { ...stats(), availability: { ...stats().availability, mirrors: 906 } },
     ],
   ])("refuses %s", (_label, body) => {
     expect(readMirrorStats(body)).toBeNull();
@@ -209,6 +227,25 @@ describe("fetchHeldImports", () => {
 
   it("readHeldImports refuses a body without a held array", () => {
     expect(readHeldImports({ generated_at: "x" })).toBeNull();
+  });
+
+  it("readHeldImports accepts a full row and a cause added after this copy", () => {
+    expect(readHeldImports({ generated_at: "x", held: [held()] })).not.toBeNull();
+    expect(
+      readHeldImports({ generated_at: "x", held: [{ ...held(), cause: "a-new-cause" }] }),
+    ).not.toBeNull();
+  });
+
+  it.each([
+    ["a request id given as text", { request_id: "12" }],
+    ["a status outside its list", { status: "approved" }],
+    ["an empty cause", { cause: "" }],
+    ["a numeric held detail", { held_detail: 3 }],
+    ["a numeric screen state", { screen_state: 1 }],
+    ["hours since snapshot as text", { hours_since_snapshot: "4" }],
+    ["acknowledged as 0", { acknowledged: 0 }],
+  ])("readHeldImports refuses %s", (_label, patch) => {
+    expect(readHeldImports({ generated_at: "x", held: [{ ...held(), ...patch }] })).toBeNull();
   });
 });
 

@@ -24,6 +24,20 @@ import { resolveSignal } from "./request-deadline";
 // Contract (hand copy, see the file header)
 // ---------------------------------------------------------------------------
 
+/** Ten counts: [0, 10%), [10%, 20%) ... [80%, 90%), [90%, 100%]. */
+export type Deciles = [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+];
+
 export interface PublishBuckets {
   under_6h: number;
   "6h_to_24h": number;
@@ -49,7 +63,7 @@ export interface OpenNeuroMirrorStats {
     under_90_pct: number;
     incomplete_90_pct_or_more: number;
     unknown: number;
-    pct_bytes_deciles: number[];
+    pct_bytes_deciles: Deciles;
     generated_at_age_hours: { median: number | null; oldest: number | null };
   };
 }
@@ -153,18 +167,44 @@ export function readMirrorStats(body: unknown): OpenNeuroMirrorStats | null {
     ![a.mirrors, a.complete, a.under_90_pct, a.incomplete_90_pct_or_more, a.unknown].every(isCount)
   )
     return null;
-  if (!Array.isArray(a.pct_bytes_deciles) || !a.pct_bytes_deciles.every(isCount)) return null;
+  // The four availability counts partition the mirrors; a body where they do not is not drawn.
+  if (a.complete + a.under_90_pct + a.incomplete_90_pct_or_more + a.unknown !== a.mirrors)
+    return null;
+  const d = a.pct_bytes_deciles;
+  if (!Array.isArray(d) || d.length !== 10 || !d.every(isCount)) return null;
   const age = a.generated_at_age_hours;
   if (!isObj(age) || !isNumOrNull(age.median) || !isNumOrNull(age.oldest)) return null;
   return body as unknown as OpenNeuroMirrorStats;
 }
 
+const HELD_STATUSES: readonly string[] = ["requested", "blocked", "denied"];
+
+/**
+ * One held row, every field checked. The cause is any non-empty word: a cause added to the
+ * contract after this copy is shown as its wire word (`heldCauseLabel`) rather than refusing the
+ * whole list.
+ */
 function readHeldImport(x: unknown): HeldImport | null {
   if (!isObj(x)) return null;
-  if (typeof x.dataset_id !== "string" || typeof x.cause !== "string") return null;
-  if (typeof x.held_since !== "string" || typeof x.status !== "string") return null;
+  if (typeof x.dataset_id !== "string" || x.dataset_id === "") return null;
+  if (!isCount(x.request_id)) return null;
+  if (typeof x.status !== "string" || !HELD_STATUSES.includes(x.status)) return null;
+  if (typeof x.cause !== "string" || x.cause === "") return null;
+  if (typeof x.held_since !== "string") return null;
   if (typeof x.hours_held !== "number" || !Number.isFinite(x.hours_held)) return null;
-  if (!isStrOrNull(x.source_id) || !isStrOrNull(x.held_detail)) return null;
+  if (
+    ![x.source_id, x.held_detail, x.snapshot_created_at, x.screen_state, x.job_status].every(
+      isStrOrNull,
+    )
+  )
+    return null;
+  if (!isNumOrNull(x.hours_since_snapshot)) return null;
+  if (
+    ![x.acknowledged, x.acknowledged_automatically, x.data_verified].every(
+      (v) => typeof v === "boolean",
+    )
+  )
+    return null;
   return x as unknown as HeldImport;
 }
 

@@ -44,7 +44,14 @@ const UNKNOWN_STATS: OpenNeuroMirrorStats = {
     median_hours: null,
     p90_hours: null,
   },
-  availability: { ...STATS.availability, mirrors: 3, complete: 0, unknown: 3 },
+  availability: {
+    ...STATS.availability,
+    mirrors: 3,
+    complete: 0,
+    under_90_pct: 0,
+    incomplete_90_pct_or_more: 0,
+    unknown: 3,
+  },
 };
 
 const answer =
