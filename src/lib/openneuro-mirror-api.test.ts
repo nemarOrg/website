@@ -9,6 +9,7 @@ import {
   formatHours,
   formatShare,
   heldCauseLabel,
+  loadMirrorCard,
   mirrorCardView,
   readHeldImports,
   readMirrorStats,
@@ -208,6 +209,44 @@ describe("fetchMirrorStats", () => {
   it("throws on an unreadable 200", async () => {
     const fakeFetch = async () => jsonResponse({ ok: true });
     await expect(fetchMirrorStats({ fetch: fakeFetch })).rejects.toMatchObject({ status: 502 });
+  });
+});
+
+describe("loadMirrorCard", () => {
+  it("is shown with the figures on a 200, and logs nothing", async () => {
+    const logged: string[] = [];
+    const load = await loadMirrorCard({ fetch: async () => jsonResponse(stats()) }, (m) =>
+      logged.push(m),
+    );
+    expect(load).toEqual({ stats: stats(), state: "shown" });
+    expect(logged).toEqual([]);
+  });
+
+  it("is absent on a 404, and logs nothing", async () => {
+    const logged: string[] = [];
+    const load = await loadMirrorCard(
+      { fetch: async () => jsonResponse({ error: "Not Found" }, 404) },
+      (m) => logged.push(m),
+    );
+    expect(load).toEqual({ stats: null, state: "absent" });
+    expect(logged).toEqual([]);
+  });
+
+  it.each([
+    ["a 503", async () => jsonResponse({ error: "Statistics are unavailable right now" }, 503)],
+    ["an unreadable 200", async () => jsonResponse({ ok: true })],
+    [
+      "a network failure",
+      async (): Promise<Response> => {
+        throw new TypeError("fetch failed");
+      },
+    ],
+  ])("is failed, and logged, on %s", async (_label, fetchImpl) => {
+    const logged: string[] = [];
+    const load = await loadMirrorCard({ fetch: fetchImpl }, (m) => logged.push(m));
+    expect(load).toEqual({ stats: null, state: "failed" });
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatch(/^\[index\] OpenNeuro mirror card unavailable: /);
   });
 });
 

@@ -272,6 +272,34 @@ export async function fetchMirrorStats(init: Init = {}): Promise<OpenNeuroMirror
   return stats;
 }
 
+/**
+ * What the landing page's card read came to: `shown` (figures), `absent` (404: the API does not
+ * serve the route yet, a steady state that may be cached as long as the rest of the page), or
+ * `failed` (any other failure, logged; the page must not keep it at the edge for long).
+ */
+export type MirrorCardState = "shown" | "absent" | "failed";
+
+export interface MirrorCardLoad {
+  readonly stats: OpenNeuroMirrorStats | null;
+  readonly state: MirrorCardState;
+}
+
+/** The landing page's read of the card: never throws; a failure is logged and hides the card. */
+export async function loadMirrorCard(
+  init: Init = {},
+  log: (message: string) => void = console.warn,
+): Promise<MirrorCardLoad> {
+  try {
+    const stats = await fetchMirrorStats(init);
+    return stats ? { stats, state: "shown" } : { stats: null, state: "absent" };
+  } catch (err) {
+    log(
+      `[index] OpenNeuro mirror card unavailable: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return { stats: null, state: "failed" };
+  }
+}
+
 export type HeldImportsResult =
   | { readonly kind: "ok"; readonly response: HeldImportsResponse }
   | { readonly kind: "not-available" }
