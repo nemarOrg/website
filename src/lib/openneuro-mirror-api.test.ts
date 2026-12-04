@@ -71,11 +71,11 @@ describe("mirrorCardView", () => {
   it("computes the share within the target over timed mirrors, with coverage", () => {
     const v = mirrorCardView(stats());
     // 83 of 100 timed, the 5 with no known start are not counted as on time or late.
-    expect(v.withinTarget).toBe("83 %");
+    expect(v.withinTarget).toBe("83%");
     expect(v.withinTargetCoverage).toBe("100 of 105 published mirrors timed");
     expect(v.medianHours).toBe("7.3 hours");
-    // 860 of 880 measured; 99.x rounds down.
-    expect(v.complete).toBe("97 %");
+    // 860 of 880 measured.
+    expect(v.complete).toBe("97.7%");
     expect(v.completeCoverage).toBe("880 of 905 mirrors measured");
     expect(v.windowDays).toBe(30);
     expect(v.targetHours).toBe(24);
@@ -102,7 +102,7 @@ describe("mirrorCardView", () => {
     expect(v.withinTarget).toBe("unknown");
     expect(v.medianHours).toBe("unknown");
     expect(v.complete).toBe("unknown");
-    expect(JSON.stringify(v)).not.toMatch(/\b0 %/);
+    expect(JSON.stringify(v)).not.toMatch(/\b0(\.0)?%/);
   });
 
   it("says no mirrors were published rather than 0 of 0", () => {
@@ -118,10 +118,33 @@ describe("mirrorCardView", () => {
     expect(v.withinTargetCoverage).toBe("no mirrors published in the last 30 days");
   });
 
-  it("rounds a share down so an incomplete whole never reads 100 %", () => {
-    expect(formatShare(999, 1000)).toBe("99 %");
-    expect(formatShare(1000, 1000)).toBe("100 %");
-    expect(formatShare(0, 0)).toBe("unknown");
+  it("prints the dashboard's share for the reviewer's fixture: 880 complete of 905, 20 unknown", () => {
+    const v = mirrorCardView(
+      stats({
+        availability: {
+          ...stats().availability,
+          mirrors: 905,
+          complete: 880,
+          under_90_pct: 3,
+          incomplete_90_pct_or_more: 2,
+          unknown: 20,
+        },
+      }),
+    );
+    expect(v.complete).toBe("99.4%");
+    expect(v.completeCoverage).toBe("885 of 905 mirrors measured");
+  });
+
+  it.each([
+    [999, 1000, "99.9%"],
+    [9999, 10000, ">99.9%"],
+    [1, 10000, "<0.1%"],
+    [1000, 1000, "100%"],
+    [0, 10, "0%"],
+    [83, 100, "83%"],
+    [0, 0, "unknown"],
+  ])("formatShare(%i, %i) is %s, as the dashboard's partShare", (part, whole, text) => {
+    expect(formatShare(part, whole)).toBe(text);
   });
 
   it("formats hours", () => {

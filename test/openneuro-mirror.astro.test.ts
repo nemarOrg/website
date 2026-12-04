@@ -77,9 +77,9 @@ describe("OpenNeuroMirrorCard", () => {
   it("shows the figures, their coverage and the observability link", async () => {
     const html = await renderCard(answer(STATS));
     expect(html).toContain("OpenNeuro mirror");
-    expect(figureText(html, "data-mirror-within")).toBe("83 %");
+    expect(figureText(html, "data-mirror-within")).toBe("83%");
     expect(figureText(html, "data-mirror-median")).toBe("7.3 hours");
-    expect(figureText(html, "data-mirror-complete")).toBe("97 %");
+    expect(figureText(html, "data-mirror-complete")).toBe("97.7%");
     expect(html).toContain("100 of 105 published mirrors timed");
     expect(html).toContain("880 of 905 mirrors measured");
     expect(html).toContain(`href="${OBSERVABILITY_URL}"`);
@@ -90,14 +90,14 @@ describe("OpenNeuroMirrorCard", () => {
     expect(figureText(html, "data-mirror-within")).toBe("unknown");
     expect(figureText(html, "data-mirror-median")).toBe("unknown");
     expect(figureText(html, "data-mirror-complete")).toBe("unknown");
-    expect(html).not.toMatch(/>0( |&nbsp;| )%</);
+    expect(html).not.toMatch(/>0(\.0)?%</);
   });
 
   it("is hidden when the API answers 404", async () => {
     const html = await renderCard(answer({ error: "Not Found" }, 404));
     expect(html).not.toContain("data-openneuro-mirror-card");
     expect(html).not.toContain("OpenNeuro mirror");
-    expect(html).not.toMatch(/\b0( |&nbsp;| )%/);
+    expect(html).not.toMatch(/\b0(\.0)?%/);
     expect(html.trim()).toBe("");
   });
 

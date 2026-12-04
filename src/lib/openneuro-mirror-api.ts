@@ -323,10 +323,19 @@ export function formatHours(hours: number | null): string {
   return `${value} ${value === "1.0" ? "hour" : "hours"}`;
 }
 
-/** A share rounded down, so 99.6 percent never reads as all; unknown when nothing was measured. */
+/**
+ * A share in words, the same string the observability dashboard prints for the same numbers (its
+ * `partShare`, nemar-observability `src/routes/dashboard/format.ts`): one decimal, "<0.1%" for a
+ * small nonzero part, ">99.9%" for a part short of the whole, no space before the sign. Unknown,
+ * never 0, when nothing was measured (nemar-cli ADR 0054).
+ */
 export function formatShare(part: number, whole: number): string {
-  if (whole <= 0) return UNKNOWN;
-  return `${Math.floor((part / whole) * 100)} %`;
+  if (!(whole > 0)) return UNKNOWN;
+  if (Math.abs(whole - part) <= whole * 1e-9) return "100%";
+  const p = (part / whole) * 100;
+  if (part > 0 && p < 0.1) return "<0.1%";
+  if (part < whole && p > 99.9) return ">99.9%";
+  return `${(Math.round(p * 10) / 10).toLocaleString("en-US")}%`;
 }
 
 export interface MirrorCardView {
