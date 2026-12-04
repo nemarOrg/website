@@ -169,7 +169,11 @@ export function readMirrorStats(body: unknown): OpenNeuroMirrorStats | null {
   )
     return null;
   // The four availability counts partition the mirrors; a body where they do not is not drawn.
-  if (a.complete + a.under_90_pct + a.incomplete_90_pct_or_more + a.unknown !== a.mirrors)
+  const n = a as Record<
+    "mirrors" | "complete" | "under_90_pct" | "incomplete_90_pct_or_more" | "unknown",
+    number
+  >;
+  if (n.complete + n.under_90_pct + n.incomplete_90_pct_or_more + n.unknown !== n.mirrors)
     return null;
   const d = a.pct_bytes_deciles;
   if (!Array.isArray(d) || d.length !== 10 || !d.every(isCount)) return null;
