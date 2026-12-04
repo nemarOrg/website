@@ -1,5 +1,6 @@
 ---
 import ConfirmDialog from "../../components/ConfirmDialog.astro";
+import HeldImportsSection from "../../components/admin/HeldImportsSection.astro";
 import ImportJobRow from "../../components/admin/ImportJobRow.astro";
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import { adminGate } from "../../lib/admin-guard";
@@ -14,6 +15,7 @@ import {
   sumStatuses,
   totalCount,
 } from "../../lib/imports-admin-api";
+import { fetchHeldImports } from "../../lib/openneuro-mirror-api";
 
 const session = getSession(Astro.locals);
 const redirectTo = adminGate(session, Astro.url.pathname);
@@ -59,6 +61,8 @@ const rawView = url.searchParams.get("view");
 const activeChip = CHIPS.find((c) => c.value === rawView) ?? CHIPS[0];
 
 const cookieHeader = Astro.request.headers.get("cookie") ?? undefined;
+// Held mirror publications (nemar-cli ADR 0153), fetched beside the list; it never throws.
+const heldPending = fetchHeldImports({ cookieHeader });
 let jobs: readonly ImportJob[] = [];
 let byStatus: Readonly<Record<string, number>> = {};
 let listError: string | null = null;
@@ -88,6 +92,9 @@ try {
   listError = err instanceof Error ? err.message : "Could not load imports.";
   console.warn("[admin/imports] list failed:", listError);
 }
+const heldResult = await heldPending;
+if (heldResult.kind === "error")
+  console.warn("[admin/imports] held list failed:", heldResult.message);
 
 /** Chip counts come from the fleet-wide `by_status`, so they stay accurate
  *  whichever chip is applied. "Blocklisted" has no count: `by_status` breaks
@@ -173,6 +180,8 @@ function countFor(chip: Chip): number | null {
   <p class="admin-empty admin-empty--search-hidden" data-import-search-empty hidden>
     No loaded imports match that search.
   </p>
+
+  <HeldImportsSection result={heldResult} />
 
   <p class="admin-action-error" role="alert" data-admin-action-error hidden></p>
 
