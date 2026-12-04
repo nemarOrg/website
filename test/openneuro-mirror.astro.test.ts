@@ -84,7 +84,7 @@ describe("OpenNeuroMirrorCard", () => {
     expect(figureText(html, "data-mirror-median")).toBe("7.3 hours");
     expect(figureText(html, "data-mirror-complete")).toBe("97.7%");
     expect(html).toContain("100 of 105 published mirrors timed");
-    expect(html).toContain("880 of 905 mirrors measured");
+    expect(html).toContain("880 of 905 measured");
     expect(html).toContain(`href="${OBSERVABILITY_URL}"`);
   });
 

@@ -424,17 +424,22 @@ export function formatShare(part: number, whole: number): string {
   return `${(Math.round(p * 10) / 10).toLocaleString("en-US")}%`;
 }
 
+/** A count with thousands separators, as the observability dashboard prints one. */
+function count(n: number): string {
+  return n.toLocaleString("en-US");
+}
+
 export interface MirrorCardView {
   readonly windowDays: number;
   readonly targetHours: number;
   /** Share of the timed first imports published within the target. */
   readonly withinTarget: string;
-  /** "120 of 130 published mirrors timed", the coverage beside the share. */
+  /** "1,120 of 1,130 published mirrors timed", the coverage beside the share. */
   readonly withinTargetCoverage: string;
   readonly medianHours: string;
   /** Share of the measured mirrors with every byte present. */
   readonly complete: string;
-  /** "880 of 905 mirrors measured". */
+  /** "880 of 905 measured", the observability dashboard's phrase. */
   readonly completeCoverage: string;
   readonly generatedAt: string;
 }
@@ -454,10 +459,10 @@ export function mirrorCardView(stats: OpenNeuroMirrorStats): MirrorCardView {
     withinTargetCoverage:
       published === 0
         ? `no mirrors published in the last ${stats.window_days} days`
-        : `${timed} of ${published} published mirrors timed`,
+        : `${count(timed)} of ${count(published)} published mirrors timed`,
     medianHours: formatHours(stats.time_to_publish.median_hours),
     complete: formatShare(a.complete, measured),
-    completeCoverage: `${measured} of ${a.mirrors} mirrors measured`,
+    completeCoverage: `${count(measured)} of ${count(a.mirrors)} measured`,
     generatedAt: stats.generated_at,
   };
 }

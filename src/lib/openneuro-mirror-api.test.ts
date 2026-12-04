@@ -80,7 +80,7 @@ describe("mirrorCardView", () => {
     expect(v.medianHours).toBe("7.3 hours");
     // 860 of 880 measured.
     expect(v.complete).toBe("97.7%");
-    expect(v.completeCoverage).toBe("880 of 905 mirrors measured");
+    expect(v.completeCoverage).toBe("880 of 905 measured");
     expect(v.windowDays).toBe(30);
     expect(v.targetHours).toBe(24);
   });
@@ -136,7 +136,30 @@ describe("mirrorCardView", () => {
       }),
     );
     expect(v.complete).toBe("99.4%");
-    expect(v.completeCoverage).toBe("885 of 905 mirrors measured");
+    expect(v.completeCoverage).toBe("885 of 905 measured");
+  });
+
+  it("separates thousands in the coverage: 1,005 of 1,105 measured", () => {
+    const v = mirrorCardView(
+      stats({
+        time_to_publish: {
+          buckets: { under_6h: 1000, "6h_to_24h": 100, over_24h: 20, unknown: 10 },
+          median_hours: 5,
+          p90_hours: 20,
+        },
+        availability: {
+          ...stats().availability,
+          mirrors: 1105,
+          complete: 1000,
+          under_90_pct: 3,
+          incomplete_90_pct_or_more: 2,
+          unknown: 100,
+        },
+      }),
+    );
+    expect(v.complete).toBe("99.5%");
+    expect(v.completeCoverage).toBe("1,005 of 1,105 measured");
+    expect(v.withinTargetCoverage).toBe("1,120 of 1,130 published mirrors timed");
   });
 
   it.each([
