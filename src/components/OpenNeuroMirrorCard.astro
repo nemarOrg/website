@@ -1,0 +1,128 @@
+---
+/**
+ * The landing page's "OpenNeuro mirror" status card: how much of what NEMAR mirrors from
+ * OpenNeuro was public within the target, the median time to publish, and how many mirrors hold
+ * every byte. Aggregates only, from the public `GET /stats/openneuro-mirror`
+ * (`lib/openneuro-mirror-api.ts`); it never names a dataset.
+ *
+ * `stats` is null when the API does not serve the route (a 404 before the nemar-cli release) or
+ * could not be read: the card is then not rendered at all, so a missing route never shows zeros.
+ * A figure the backend does not know renders as "unknown".
+ */
+import { formatRelativeTime } from "../lib/format";
+import {
+  OBSERVABILITY_URL,
+  type OpenNeuroMirrorStats,
+  mirrorCardView,
+} from "../lib/openneuro-mirror-api";
+
+interface Props {
+  stats: OpenNeuroMirrorStats | null;
+}
+
+const { stats } = Astro.props;
+const view = stats ? mirrorCardView(stats) : null;
+const updated = view ? formatRelativeTime(view.generatedAt) : "";
+---
+
+{
+  view && (
+    <section class="mirror container" aria-labelledby="mirror-title" data-openneuro-mirror-card>
+      <div class="mirror__head">
+        <h2 class="mirror__title" id="mirror-title">OpenNeuro mirror</h2>
+        <p class="mirror__caption">
+          New OpenNeuro snapshots mirrored on NEMAR, last {view.windowDays} days
+          {updated && <span> &middot; updated {updated}</span>}
+        </p>
+      </div>
+      <dl class="mirror__figures">
+        <div class="mirror__figure">
+          <dt>Public within {view.targetHours}&nbsp;hours</dt>
+          <dd>
+            <span class="mirror__value" data-mirror-within>{view.withinTarget}</span>
+            <span class="mirror__coverage">{view.withinTargetCoverage}</span>
+          </dd>
+        </div>
+        <div class="mirror__figure">
+          <dt>Median time to publish</dt>
+          <dd>
+            <span class="mirror__value" data-mirror-median>{view.medianHours}</span>
+          </dd>
+        </div>
+        <div class="mirror__figure">
+          <dt>Mirrors complete</dt>
+          <dd>
+            <span class="mirror__value" data-mirror-complete>{view.complete}</span>
+            <span class="mirror__coverage">{view.completeCoverage}</span>
+          </dd>
+        </div>
+      </dl>
+      <a class="mirror__link" href={OBSERVABILITY_URL} rel="external">
+        Details on the observability dashboard&nbsp;&rarr;
+      </a>
+    </section>
+  )
+}
+
+<style>
+  .mirror {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-8);
+  }
+  .mirror__head {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .mirror__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-semibold);
+    color: var(--color-fg);
+    text-wrap: balance;
+  }
+  .mirror__caption {
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--color-fg-muted);
+  }
+  .mirror__figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+  }
+  .mirror__figure {
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg-elevated);
+  }
+  .mirror__figure dt {
+    font-size: var(--fs-sm);
+    color: var(--color-fg-muted);
+    white-space: nowrap;
+  }
+  .mirror__figure dd {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-1) 0 0;
+  }
+  .mirror__value {
+    font-family: var(--font-display);
+    font-size: var(--fs-2xl);
+    font-weight: var(--fw-semibold);
+    color: var(--color-fg);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mirror__coverage {
+    font-size: var(--fs-xs);
+    color: var(--color-fg-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+  .mirror__link {
+    justify-self: start;
+    font-size: var(--fs-sm);
+  }
+</style>

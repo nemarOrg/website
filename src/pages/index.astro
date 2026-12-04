@@ -1,6 +1,7 @@
 ---
 import AiModeToggle from "../components/AiModeToggle.astro";
 import Highlights from "../components/Highlights.astro";
+import OpenNeuroMirrorCard from "../components/OpenNeuroMirrorCard.astro";
 import StatTile from "../components/StatTile.astro";
 import Base from "../layouts/Base.astro";
 import { listDatasets } from "../lib/api";
@@ -11,6 +12,7 @@ import { latestDatasets } from "../lib/highlights";
 import { appUrl } from "../lib/host";
 import { landingCacheControl } from "../lib/landing-cache";
 import { listNews } from "../lib/news-api";
+import { fetchMirrorStats } from "../lib/openneuro-mirror-api";
 import {
   AI_MODE_DISCLOSURE_AFTER,
   AI_MODE_DISCLOSURE_BEFORE,
@@ -108,6 +110,13 @@ const highlightsPending = Promise.all([
   ),
 ]);
 
+// The OpenNeuro mirror status card is decorative like the highlights: null (hidden) when the API
+// does not serve the route yet (404) or the read failed, which is logged.
+const mirrorStatsPending = highlight(
+  "openneuro mirror",
+  fetchMirrorStats({ timeoutMs: DECORATIVE_TIMEOUT_MS, fetch: apiFetch }),
+);
+
 // Hero stats advertise the data NEMAR actually hosts (managed nm* + on*),
 // not the full browsable catalog (which includes OpenNeuro ds* pointers).
 let stats = { datasets: 0, participants: 0, size: 0 };
@@ -129,6 +138,7 @@ try {
 // The cache window follows what the fetches did; the rules, and why, are in
 // lib/landing-cache.ts.
 const [news, cited, latest] = await highlightsPending;
+const mirrorStats = await mirrorStatsPending;
 Astro.response.headers.set(
   "Cache-Control",
   landingCacheControl({ statsAvailable, news, cited, latest, citedFromCatalog }),
@@ -277,6 +287,8 @@ Astro.response.headers.set(
   </aside>
 
   <Highlights news={news} cited={cited} latest={latest} />
+
+  <OpenNeuroMirrorCard stats={mirrorStats} />
 </Base>
 
 <style>
