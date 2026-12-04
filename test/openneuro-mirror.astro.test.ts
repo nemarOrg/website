@@ -15,6 +15,9 @@ import {
   fetchHeldImports,
   fetchMirrorStats,
 } from "../src/lib/openneuro-mirror-api";
+import { nodeFs, repoPath } from "./node";
+
+const fs = await nodeFs();
 
 const STATS: OpenNeuroMirrorStats = {
   generated_at: "2026-12-03T20:00:00.000Z",
@@ -101,9 +104,37 @@ describe("OpenNeuroMirrorCard", () => {
     expect(html.trim()).toBe("");
   });
 
-  it("never names a dataset", async () => {
+  // No test that the card names no dataset: `OpenNeuroMirrorStats` carries no dataset id, so such
+  // a test could not fail. The guarantee is the backend's (`publicMirrorStats` names every field).
+
+  it("dates the figures as an absolute UTC time, never a relative one", async () => {
     const html = await renderCard(answer(STATS));
-    expect(html).not.toMatch(/\b(on|nm|ds)\d{6}\b/);
+    expect(html).toMatch(
+      /<time datetime="2026-12-03T20:00:00\.000Z"[^>]*>Dec 3, 2026, 8:00\sPM UTC<\/time>/,
+    );
+    expect(html).not.toMatch(/\bago\b/);
+  });
+
+  it("puts the window on the time-to-publish figures only", async () => {
+    const html = await renderCard(answer(STATS));
+    const label = (key: string) =>
+      html
+        .match(new RegExp(`data-mirror-label="${key}"[^>]*>([\\s\\S]*?)</dt>`))?.[1]
+        .replace(/\s+/g, " ")
+        .replace(/&nbsp;|\u00a0/g, " ")
+        .trim();
+    expect(label("within")).toBe("Public within 24 hours, last 30 days");
+    expect(label("median")).toBe("Median time to publish, last 30 days");
+    expect(label("complete")).toBe("All mirrors complete");
+    const caption = html.match(/class="mirror__caption[^"]*"[^>]*>([\s\S]*?)<\/p>/)?.[1];
+    expect(caption).toContain("OpenNeuro datasets mirrored on NEMAR");
+    expect(caption).not.toContain("days");
+  });
+
+  it("draws the coverage in the muted foreground, not the subtle one", () => {
+    const source = fs.readFileSync(repoPath("src/components/OpenNeuroMirrorCard.astro"), "utf8");
+    const rule = source.match(/\.mirror__coverage \{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toContain("color: var(--color-fg-muted)");
   });
 });
 

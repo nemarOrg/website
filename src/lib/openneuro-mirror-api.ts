@@ -316,6 +316,20 @@ export async function fetchHeldImports(init: Init = {}): Promise<HeldImportsResu
 // View models
 // ---------------------------------------------------------------------------
 
+/** An ISO time as an absolute UTC date and time ("Dec 3, 2026, 8:00 PM UTC"); empty when unreadable. */
+export function formatUtc(iso: string): string {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  return `${d.toLocaleString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  })} UTC`;
+}
+
 /** Hours as people read them: one decimal under 10, whole hours above; unknown for null. */
 export function formatHours(hours: number | null): string {
   if (hours === null || !Number.isFinite(hours) || hours < 0) return UNKNOWN;

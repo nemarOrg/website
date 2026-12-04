@@ -9,10 +9,10 @@
  * could not be read: the card is then not rendered at all, so a missing route never shows zeros.
  * A figure the backend does not know renders as "unknown".
  */
-import { formatRelativeTime } from "../lib/format";
 import {
   OBSERVABILITY_URL,
   type OpenNeuroMirrorStats,
+  formatUtc,
   mirrorCardView,
 } from "../lib/openneuro-mirror-api";
 
@@ -22,7 +22,9 @@ interface Props {
 
 const { stats } = Astro.props;
 const view = stats ? mirrorCardView(stats) : null;
-const updated = view ? formatRelativeTime(view.generatedAt) : "";
+// Absolute, not relative: the landing page is cached at the edge, and "5 minutes ago" baked into
+// cached HTML would be wrong for as long as the copy is served.
+const updated = view ? formatUtc(view.generatedAt) : "";
 ---
 
 {
@@ -31,26 +33,35 @@ const updated = view ? formatRelativeTime(view.generatedAt) : "";
       <div class="mirror__head">
         <h2 class="mirror__title" id="mirror-title">OpenNeuro mirror</h2>
         <p class="mirror__caption">
-          New OpenNeuro snapshots mirrored on NEMAR, last {view.windowDays} days
-          {updated && <span> &middot; updated {updated}</span>}
+          OpenNeuro datasets mirrored on NEMAR
+          {updated && (
+            <span>
+              {" "}
+              &middot; as of <time datetime={view.generatedAt}>{updated}</time>
+            </span>
+          )}
         </p>
       </div>
       <dl class="mirror__figures">
         <div class="mirror__figure">
-          <dt>Public within {view.targetHours}&nbsp;hours</dt>
+          <dt data-mirror-label="within">
+            Public within {view.targetHours}&nbsp;hours, last {view.windowDays}&nbsp;days
+          </dt>
           <dd>
             <span class="mirror__value" data-mirror-within>{view.withinTarget}</span>
             <span class="mirror__coverage">{view.withinTargetCoverage}</span>
           </dd>
         </div>
         <div class="mirror__figure">
-          <dt>Median time to publish</dt>
+          <dt data-mirror-label="median">
+            Median time to publish, last {view.windowDays}&nbsp;days
+          </dt>
           <dd>
             <span class="mirror__value" data-mirror-median>{view.medianHours}</span>
           </dd>
         </div>
         <div class="mirror__figure">
-          <dt>Mirrors complete</dt>
+          <dt data-mirror-label="complete">All mirrors complete</dt>
           <dd>
             <span class="mirror__value" data-mirror-complete>{view.complete}</span>
             <span class="mirror__coverage">{view.completeCoverage}</span>
@@ -101,7 +112,7 @@ const updated = view ? formatRelativeTime(view.generatedAt) : "";
   .mirror__figure dt {
     font-size: var(--fs-sm);
     color: var(--color-fg-muted);
-    white-space: nowrap;
+    text-wrap: balance;
   }
   .mirror__figure dd {
     display: grid;
@@ -118,7 +129,7 @@ const updated = view ? formatRelativeTime(view.generatedAt) : "";
   }
   .mirror__coverage {
     font-size: var(--fs-xs);
-    color: var(--color-fg-subtle);
+    color: var(--color-fg-muted);
     font-variant-numeric: tabular-nums;
   }
   .mirror__link {
