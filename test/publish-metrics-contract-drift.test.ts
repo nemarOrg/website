@@ -8,8 +8,9 @@
  * Shaped like `compute-admin-contract-drift.test.ts`: when `NEMAR_CLI_PUBLISH_METRICS_CONTRACT`
  * names the contract file the run is strict and a missing file FAILS; without it a nemar-cli
  * checkout beside this one is searched (the epic worktree first, then the primary checkout) and an
- * absent file is a visible skip. CI does not set the variable yet: the contract reaches nemar-cli
- * `dev` only when the epic merges, and a strict run against `dev` would be red until then.
+ * absent file is a visible skip. CI sets the variable (.github/workflows/ci.yml), so the run there
+ * is strict: red until nemarOrg/nemar-cli epic #2713 reaches dev; nemar-cli dev merges first,
+ * website staging second.
  */
 
 import { describe, expect, it } from "vitest";
@@ -141,7 +142,10 @@ if (SHOULD_SKIP) {
 describe.skipIf(SHOULD_SKIP)("against nemar-cli's publish-metrics contract", () => {
   const read = (): string => {
     const path = CONTRACT_PATH as string;
-    if (!fs.existsSync(path)) throw new Error(`[publish-metrics drift] ${path} does not exist.`);
+    if (!fs.existsSync(path))
+      throw new Error(
+        `[publish-metrics drift] NEMAR_CLI_PUBLISH_METRICS_CONTRACT names ${path}, which does not exist. The run is strict when the variable is set; check the sparse-checkout step in .github/workflows/ci.yml (the file reaches nemar-cli dev with epic #2713).`,
+      );
     return fs.readFileSync(path, "utf8");
   };
 
@@ -155,5 +159,18 @@ describe.skipIf(SHOULD_SKIP)("against nemar-cli's publish-metrics contract", () 
     const theirs = extractDeclaration(read(), kind, name);
     expect(theirs, `${name} is not declared in ${CONTRACT_PATH}`).toBeDefined();
     expect(extractDeclaration(ourSource, kind, name)).toBe(theirs);
+  });
+});
+
+describe("the CI job that enforces it", () => {
+  it("checks the contract out of nemar-cli and makes this test strict about it", () => {
+    const ci = fs.readFileSync(
+      decodeURIComponent(new URL("../.github/workflows/ci.yml", import.meta.url).pathname),
+      "utf8",
+    );
+    expect(ci).toContain("            /shared/contract/publish-metrics.ts\n");
+    expect(ci).toContain(
+      "NEMAR_CLI_PUBLISH_METRICS_CONTRACT: nemar-cli-contract/shared/contract/publish-metrics.ts",
+    );
   });
 });
