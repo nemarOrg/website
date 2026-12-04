@@ -7,7 +7,8 @@
  * The response shapes below are a hand copy of nemar-cli `shared/contract/publish-metrics.ts`
  * (`OpenNeuroMirrorStats`, `HeldImport`, `HeldImportsResponse`, `HELD_CAUSES`) as of commit
  * 5c8266ef on `feature/issue-2713-epic-openneuro-24h`. This site never imports nemar-cli code;
- * a change there is copied here by hand.
+ * a change there is copied here by hand, and `test/publish-metrics-contract-drift.test.ts` fails
+ * when the two differ.
  *
  * Every figure the backend cannot know is `null` there and renders as "unknown" here, never 0.
  * A 404 from either route means the API predates the routes: the card hides itself and the admin
