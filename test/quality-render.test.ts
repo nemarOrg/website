@@ -413,6 +413,47 @@ describe("the Metadata panel (website#626)", () => {
     ).toBe(1);
   });
 
+  it("a refused record of a dataset that is not public: only the not-public banner", () => {
+    const refusedInput = (notPublic: boolean) => {
+      const input = metadataInputOf("eeg-full", { notPublic });
+      (
+        input.document as { extensions: { metadataQuality: { stale?: boolean } } }
+      ).extensions.metadataQuality.stale = true;
+      return input;
+    };
+    // The same record on a public dataset is refused: its sentence is what must not appear.
+    const sentence = evaluateQuality(refusedInput(false)).metadata.refused as string;
+    expect(sentence).toContain("this page cannot show it");
+    const page = evaluateQuality(refusedInput(true));
+    expect(page.metadata.banner?.state).toBe("withheld");
+    expect(page.metadata.banner?.reason).toBe("not_public");
+    expect(page.metadata.refused).toBeNull();
+    expect(JSON.stringify(page.metadata)).not.toContain(sentence);
+    const drawn = panel(tree(page));
+    expect(byClass(drawn, "dq-banner")).toHaveLength(1);
+    expect(byClass(drawn, "dq-banner")[0].attrs["data-state"]).toBe("withheld");
+    expect(textOf(drawn)).not.toContain(sentence);
+    expect(textOf(drawn)).not.toContain("cannot show it");
+  });
+
+  it("a malformed summary of a dataset that is not public: only the not-public banner", () => {
+    // The same summary on a public dataset is refused: its sentence is what must not appear.
+    const open = evaluateQuality(inputOf("spread", { datasetId: "nm000001" })).signal[0];
+    expect(open.banner?.state).toBe("failed");
+    const sentence = open.banner?.sentence as string;
+    expect(sentence).toMatch(/^The quality summary NEMAR published/);
+    const page = evaluateQuality(inputOf("spread", { datasetId: "nm000001", notPublic: true }));
+    expect(page.signal).toHaveLength(1);
+    expect(page.signal[0].banner?.state).toBe("withheld");
+    expect(page.signal[0].banner?.reason).toBe("not_public");
+    expect(JSON.stringify(page.signal)).not.toContain(sentence);
+    const drawn = signalCard(tree(page));
+    expect(byClass(drawn, "dq-banner")).toHaveLength(1);
+    expect(byClass(drawn, "dq-banner")[0].attrs["data-state"]).toBe("withheld");
+    expect(textOf(drawn)).not.toContain(sentence);
+    expect(textOf(tree(page))).not.toContain("The quality summary NEMAR published");
+  });
+
   it("a refused record keeps every row under one banner with the site's sentence", () => {
     const input = metadataInputOf("eeg-full");
     (

@@ -463,9 +463,10 @@ interface Refusal {
 }
 
 /**
- * One banner for a panel with no measured element, and each element's sentence. A refused record
- * is the banner whatever the rows' states: a gate rule that decides every row (no recognized
+ * One banner for a panel with no measured element, and each element's sentence. A refusal passed
+ * here is the banner whatever the rows' states: a gate rule that decides every row (no recognized
  * modality) does not hide that a record exists and cannot be shown; the rows then say their own.
+ * The caller passes none for a dataset that is not public, whose banner stays the not-public one.
  */
 function finish(
   inventory: Inventory,
@@ -669,6 +670,12 @@ export function evaluateQuality(
           ? draft(e, "failed", { reason: record.word })
           : draft(e, "not_processed")),
     );
+  // A dataset that is not public says only that: a refusal would disclose that a record exists
+  // and is defective, so it is dropped and the not-public banner stands on both panels.
+  const refusalOf = <R extends { readonly kind: string }>(
+    read: R,
+  ): Extract<R, { kind: "refused" }> | null =>
+    read.kind === "refused" && !input.notPublic ? (read as Extract<R, { kind: "refused" }>) : null;
   const metaDrafts = checklist("metadata");
   const annoDrafts = checklist("annotation");
   const merged = withBlockers(
@@ -686,7 +693,7 @@ export function evaluateQuality(
       inventory,
       axis,
       own,
-      mine.kind === "refused" ? mine : null,
+      refusalOf(mine),
       input.mirror,
       lookup,
     );
@@ -707,7 +714,7 @@ export function evaluateQuality(
             ),
       tally: banner === null ? tally(elements) : [],
       provenance,
-      refused: mine.kind === "refused" ? mine.sentence : null,
+      refused: refusalOf(mine)?.sentence ?? null,
     };
   };
 
@@ -754,12 +761,7 @@ export function evaluateQuality(
           ? draft(e, "failed", { reason: summary.word })
           : draft(e, "not_processed")),
     );
-    const { elements, banner } = finish(
-      inventory,
-      "signal",
-      drafts,
-      summary.kind === "refused" ? summary : null,
-    );
+    const { elements, banner } = finish(inventory, "signal", drafts, refusalOf(summary));
     signal = [
       {
         recipe: null,
