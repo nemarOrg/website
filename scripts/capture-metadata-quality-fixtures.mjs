@@ -21,6 +21,10 @@
  *   are the served documents, named changes of them, and neuroschema's own vendored vectors
  *   (`shared/contract/neuroschema/quality/vectors/`), each verdict recomputed here, never trusted.
  *
+ * - `archive.json`: `GET /datasets/quality/metadata` through the backend's own `datasetRoutes` over
+ *   the same database (the worlds above and two public datasets with no record), the archive-wide
+ *   tally the page `/quality/metadata` draws, with the answer's cache headers.
+ *
  * Dataset ids are in a band no live dataset uses. No real host, person or path appears.
  */
 
@@ -47,6 +51,10 @@ const COMMIT = spawnSync("git", ["rev-parse", "--short=8", "HEAD"], {
 
 const { Hono } = await import(Bun.resolveSync("hono", join(root, "backend")));
 const { dataRoutes } = await load("backend/src/routes/data.ts");
+const { datasetRoutes } = await load("backend/src/routes/datasets/index.ts");
+const { MetadataArchiveAnswerSchema, METADATA_ARCHIVE_PATH } = await load(
+  "shared/contract/quality-archive.ts",
+);
 const { freshDb, realD1 } = await load("backend/test/helpers/d1.ts");
 const { storeQualityRecord } = await load("backend/src/services/quality-records.ts");
 const { checkMetadata, inputSha256 } = await load("shared/metadata-quality/index.ts");
@@ -223,6 +231,33 @@ for (const [name, id, modalities, tree, conformance] of WORLDS) {
       note: "The real dataRoutes over a real migrated database; the records are the real checker's and the real conformance reduction's, written with the result route's own insert. `text` is the body as served, byte for byte.",
     },
     status: res.status,
+    text,
+  };
+}
+
+// --- 1b. The archive-wide tally over the same database ----------------------------------------------
+
+for (const id of ["nm099711", "nm099712"]) seedDataset(id, "eeg");
+{
+  const api = new Hono();
+  api.route("/datasets", datasetRoutes);
+  const res = await api.request(METADATA_ARCHIVE_PATH, {}, env());
+  const text = await res.text();
+  if (res.status !== 200) throw new Error(`archive: status ${res.status}`);
+  const answer = MetadataArchiveAnswerSchema.parse(JSON.parse(text));
+  if (answer.datasets_public !== WORLDS.length + 2 || answer.datasets_counted !== WORLDS.length) {
+    throw new Error("archive: the tally does not count the seeded datasets");
+  }
+  files["archive.json"] = {
+    _provenance: {
+      command:
+        "NEMAR_CLI_DIR=<nemar-cli checkout> bun scripts/capture-metadata-quality-fixtures.mjs",
+      nemar_cli_commit: COMMIT,
+      route: `GET ${METADATA_ARCHIVE_PATH}`,
+      note: "The real datasetRoutes over the database of the metadata-*.json worlds and two public datasets with no record. `text` is the body as served, byte for byte.",
+    },
+    status: res.status,
+    cache_control: res.headers.get("Cache-Control"),
     text,
   };
 }

@@ -24,6 +24,47 @@ const SITE_COPY: Readonly<Record<string, string>> = Object.freeze({
   "conformance.issue_codes": "Issue codes ({count})",
   "conformance.error": "error",
   "conformance.warning": "warning",
+  "archive.coverage": "Checked {counted} of {total} public datasets.",
+  "archive.caption":
+    "Each bar is the {total} public datasets, by how fully they hold the item. The count beside a bar is the datasets that hold it in every recording.",
+  "archive.of_datasets": "{count} of {total} datasets",
+  "archive.bar_label": "{name}: of {total} public datasets; {parts}.",
+  "archive.list_separator": ", ",
+  "archive.no_count": "–",
+  "archive.no_counts": "{name}: no counts.",
+  "archive.state_label": "{name}: {word}.",
+  "archive.empty.no_datasets": "No public dataset is counted yet, so no number is shown.",
+  "archive.empty.no_items":
+    "The archive counts do not hold these items yet, so no number is shown.",
+  "archive.empty.not_checked":
+    "None of the {total} public datasets has been checked yet, so no number is shown.",
+  "archive.bucket.all": "in every recording",
+  "archive.bucket.some": "in some recordings",
+  "archive.bucket.none": "absent",
+  "archive.bucket.placeholder_only": "declared as n/a only",
+  "archive.key.other": "not determined, withheld or failed",
+  "archive.table_caption": "Datasets per item and state, of {total} public datasets",
+  "archive.column_item": "item",
+  "archive.profile_title": "The earlier 13-line profile",
+  "archive.profile_note":
+    "Counted by an earlier, looser rule over the {total} EEG datasets, where a field counts when any recording has it. Kept for continuity with past reports; the items above are the current measure.",
+  "archive.profile_line": "line",
+  "archive.profile_true": "holds it",
+  "archive.profile_null": "not determined",
+  "archive.checker_versions": "Checker versions",
+  "archive.item_set_versions": "Item set versions",
+  "archive.profile_id": "Earlier profile",
+  "archive.version_count": "{version} ({count} datasets)",
+  "archive.failed.network":
+    "The archive counts could not be loaded just now, so no number is shown. Try again in a minute.",
+  "archive.failed.status":
+    "The archive counts are not available right now, so no number is shown. Try again in a minute.",
+  "archive.failed.shape":
+    "The archive counts came in a form this page cannot read, so no number is shown.",
+  "archive.title": "Metadata completeness across NEMAR",
+  "archive.lede":
+    "How many public datasets hold each metadata item NEMAR checks. Counts of datasets, not a score: no dataset is ranked.",
+  "archive.link": "Across the archive",
   "provenance.checker": "Checker",
   "provenance.item_set": "Item set",
   "provenance.dataset_version": "Dataset version",

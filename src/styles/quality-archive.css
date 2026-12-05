@@ -1,0 +1,224 @@
+/*
+ * The archive page of metadata completeness (src/pages/quality/metadata.astro, drawn by
+ * src/lib/quality/render/shares.ts; website#626). Under `.qa`, beside the Data quality tab's `.dq`
+ * rules it reuses (names with their (i), the banner, the footer). Tokens only, both themes through
+ * them. One row per item: its name, its bar on the shared scale, its count; on a phone the bar
+ * falls under the name.
+ *
+ * What tells the segments apart is a mark for each, never its tone or hue alone, so any two of them
+ * that meet in a bar differ by shape:
+ *   in every recording                     a solid fill of the link color;
+ *   in some recordings                     the lower half filled with the link color;
+ *   declared as n/a only                   vertical stripes;
+ *   absent                                 hollow: the ground's color inside a solid outline;
+ *   not applicable                         one line along the middle (the state's dash);
+ *   not determined, withheld or failed     a checkerboard;
+ *   not processed                          the track's tone inside a dashed outline.
+ * Every mark but the two link fills is drawn in `--color-fg-subtle`, and every mark is at least 3:1
+ * against the ground in both themes (e2e/metadata-archive.spec.ts measures it). A bar's segments keep
+ * one fixed order, the key's, and a key swatch carries its segment's mark. The key names every
+ * segment, and each bar's label and the data table give every count. Each segment is clipped to its
+ * own box, so an outline lies inside it and a ground-colored hairline parts two neighbors. A segment
+ * that holds a dataset is never narrower than `MIN_WIDTH` (shares.ts), which leaves a hollow segment
+ * its two outline edges and the ground between them on the narrowest bar.
+ */
+
+.qa-page {
+  padding-block: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.qa-page h1 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  text-wrap: balance;
+}
+.qa-lede {
+  margin: 0;
+  color: var(--color-fg-muted);
+  max-inline-size: 65ch;
+  text-wrap: pretty;
+}
+.qa .qa-coverage {
+  margin: 0;
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+}
+.qa .qa-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.qa .qa-figure figcaption,
+.qa .qa-note {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--fs-xs);
+  max-inline-size: 75ch;
+  text-wrap: pretty;
+}
+.qa .qa-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+.qa .qa-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.qa .qa-bar {
+  inline-size: 100%;
+  block-size: 14px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.qa .qa-count {
+  color: var(--color-fg-muted);
+  font-size: var(--fs-xs);
+  text-align: end;
+}
+.qa .qa-track {
+  fill: var(--q-placeholder-track);
+}
+.qa .qa-seg--all {
+  fill: var(--color-link);
+  background: var(--color-link);
+}
+/* In a bar the patterned segments take their fill from the bar's own patterns (shares.ts). */
+.qa .qa-mark {
+  fill: var(--color-fg-subtle);
+}
+.qa .qa-mark--some {
+  fill: var(--color-link);
+}
+.qa .qa-swatch.qa-seg--some {
+  background: linear-gradient(to bottom, var(--q-placeholder-track) 50%, var(--color-link) 50%);
+}
+.qa .qa-swatch.qa-seg--placeholder {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-fg-subtle) 0 2px,
+    var(--q-placeholder-track) 2px 4px
+  );
+}
+.qa .qa-seg--none {
+  fill: var(--color-bg);
+  background: var(--color-bg);
+}
+.qa .qa-swatch.qa-seg--not_applicable {
+  background: linear-gradient(
+    to bottom,
+    var(--q-placeholder-track) 5px,
+    var(--color-fg-subtle) 5px 7px,
+    var(--q-placeholder-track) 7px
+  );
+}
+.qa .qa-swatch.qa-seg--other {
+  background: repeating-conic-gradient(
+      var(--color-fg-subtle) 0 25%,
+      var(--q-placeholder-track) 0 50%
+    )
+    0 0 / 6px 6px;
+}
+.qa .qa-seg--not_processed {
+  fill: var(--q-placeholder-track);
+  background: var(--q-placeholder-track);
+}
+.qa .qa-swatch.qa-seg--none {
+  outline: 1px solid var(--color-fg-subtle);
+  outline-offset: -1px;
+}
+.qa .qa-swatch.qa-seg--not_processed {
+  outline: 1px dashed var(--color-fg-subtle);
+  outline-offset: -1px;
+}
+/* Clipped to its own box: half the stroke shows, inside the segment. */
+.qa svg .qa-seg {
+  stroke: var(--color-bg);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  clip-path: inset(0) fill-box;
+}
+.qa svg .qa-seg--none,
+.qa svg .qa-seg--not_processed {
+  stroke: var(--color-fg-subtle);
+  stroke-width: 2;
+}
+.qa svg .qa-seg--not_processed {
+  stroke-dasharray: 3 2;
+}
+.qa .qa-key {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--fs-xs);
+  color: var(--color-fg-muted);
+}
+.qa .qa-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.qa .qa-swatch {
+  display: inline-block;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 2px;
+}
+.qa :where(.qv-data, .qa-profile) table {
+  display: block;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.qa :where(.qv-data, .qa-profile) :where(th, td) {
+  border: 1px solid var(--color-border);
+  padding: 2px var(--space-2);
+  text-align: start;
+  white-space: nowrap;
+}
+.qa .qv-data > summary {
+  cursor: pointer;
+  font-size: var(--fs-xs);
+  color: var(--color-fg-muted);
+}
+.qa .qa-profile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.qa .qa-profile h2 {
+  font-size: var(--fs-md);
+}
+.qa--placeholder .qa-count {
+  color: var(--color-fg-subtle);
+}
+@media (max-width: 620px) {
+  .qa .qa-rows {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .qa .qa-row .dq-name {
+    grid-column: 1;
+  }
+  .qa .qa-row .qa-count {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .qa .qa-row .qa-bar {
+    grid-column: 1 / -1;
+  }
+}

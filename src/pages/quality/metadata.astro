@@ -1,0 +1,31 @@
+---
+/**
+ * Metadata completeness across NEMAR (website#626; nemar-cli ADR 0146): the public archive page of
+ * the metadata items, from the archive-wide tally (`getMetadataShares`), drawn by
+ * `MetadataArchive`. Counts of datasets per item and state; no dataset is named or ranked, and
+ * nothing here is a score. When the tally cannot be read the page says so in one sentence, draws
+ * the rows grayed with no number, and answers 503 with `Retry-After`, never stored (as `/discover`
+ * does): an error page is not a page for a crawler to index. Linked from the Metadata panel's footer and
+ * the sitemap; a marketing-host route.
+ */
+import MetadataArchive from "../../components/quality/MetadataArchive.astro";
+import Base from "../../layouts/Base.astro";
+import { getMetadataShares } from "../../lib/quality/shares-api";
+import { siteCopy } from "../../lib/quality/site-copy";
+import { discoverRetryAfter } from "../../lib/response-cache-policy";
+
+const outcome = await getMetadataShares({ signal: Astro.request.signal });
+// A failure is never held at the edge; an answer follows the route's own five minutes.
+Astro.response.headers.set(
+  "Cache-Control",
+  outcome.kind === "ok" ? "public, max-age=60, s-maxage=300" : "no-store",
+);
+if (outcome.kind === "error") {
+  Astro.response.status = 503;
+  Astro.response.headers.set("Retry-After", discoverRetryAfter(outcome.rateLimited));
+}
+---
+
+<Base title={siteCopy("archive.title")} description={siteCopy("archive.lede")}>
+  <MetadataArchive outcome={outcome} />
+</Base>

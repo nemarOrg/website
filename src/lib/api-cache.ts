@@ -114,13 +114,19 @@ export interface BodyStore {
   delete(key: string): Promise<void>;
 }
 
-/** The API answered, but not with a body we can use. `status` is its HTTP status. */
+/**
+ * The API answered, but not with a body we can use. `status` is its HTTP status. `asked` is false
+ * for the one error raised without a request (the 429 that stands in while the shared budget is
+ * spent and there is no stored copy): nothing was logged for it, so its caller logs it.
+ */
 export class UpstreamError extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  readonly asked: boolean;
+  constructor(message: string, status: number, asked = true) {
     super(message);
     this.name = "UpstreamError";
     this.status = status;
+    this.asked = asked;
   }
 }
 
@@ -718,6 +724,7 @@ export async function cachedJson<T>(url: string, opts: CachedJsonOptions): Promi
     throw new UpstreamError(
       `api.nemar.org ${opts.label} failed: 429 Too Many Requests (not retried for a minute)`,
       429,
+      false,
     );
   }
 

@@ -31,6 +31,7 @@ const STATIC_MARKETING_ROUTES: readonly string[] = [
   "/support",
   "/privacy",
   "/terms",
+  "/quality/metadata",
 ];
 
 export function staticSitemapEntries(): SitemapEntry[] {
