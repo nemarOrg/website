@@ -49,6 +49,14 @@
  * exemption is interim until nemar-cli's service-account kind (epic
  * nemar-cli#1272) gives that population a real answer instead of a role
  * check standing in for one.
+ *
+ * **Compute access asks for an ORCID sign-in, which is its own row,
+ * `orcid_signed_in`** (nemar-cli #2098; ADR 0106, amendment of 2026-12-02).
+ * The `orcid_verified` flag can be set by an owner's attestation with no
+ * sign-in behind it; that is enough for upload access and not for compute
+ * access. The backend computes this row from its sign-in records and does not
+ * put the fact on `/auth/me`, so it is not derivable here: it renders from the
+ * wire `profile_gaps` and from a compute refusal's `missing`.
  */
 
 import { ACCOUNT_COPY, type AccountCopyKey, fillCopy } from "./account-copy";
@@ -88,6 +96,7 @@ export type GapField =
   | "given_name"
   | "family_name"
   | "orcid_verified"
+  | "orcid_signed_in"
   | "github_username"
   | "city"
   | "country"
@@ -180,6 +189,23 @@ const GAP_DEFINITIONS: Record<GapField, GapDefinition> = {
     webKey: "gap.field.orcid_verified.set_on.web",
     cliKey: "gap.field.orcid_verified.set_on.cli",
     derivable: true,
+  },
+  orcid_signed_in: {
+    // Compute access only (nemar-cli #2098; ADR 0106, amendment of
+    // 2026-12-02): compute access needs an ORCID sign-in, which an owner's
+    // attestation of the iD is not. The compute request refuses this gap with
+    // its own code, `orcid_not_proven`. The same Settings card and the same
+    // command that verify an iD also sign in with it, so the destination and
+    // the CLI half are the `orcid_verified` row's; the web half says to sign in.
+    blocks: ["compute_access"],
+    href: "/settings#orcid-card",
+    labelKey: "gap.field.orcid_signed_in.label",
+    webKey: "gap.field.orcid_signed_in.set_on.web",
+    cliKey: "gap.field.orcid_verified.set_on.cli",
+    // Not derivable here: whether a sign-in row exists is read by the backend
+    // and deliberately not put on `/auth/me`, so the session cannot tell.
+    // The row arrives on the wire `profile_gaps` and in a refusal's `missing`.
+    derivable: false,
   },
   github_username: {
     blocks: ["upload_access", "publication"],

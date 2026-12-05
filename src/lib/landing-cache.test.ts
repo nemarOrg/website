@@ -13,6 +13,7 @@ const whole: LandingState = {
   cited: [],
   latest: [],
   citedFromCatalog: false,
+  mirror: "shown",
 };
 
 describe("landingCacheControl", () => {
@@ -42,6 +43,17 @@ describe("landingCacheControl", () => {
       expect(SHORT_CACHE_CONTROL).not.toContain("stale-while-revalidate");
     },
   );
+
+  it("caches a page whose mirror card route is absent (404) as long as a whole page", () => {
+    expect(landingCacheControl({ ...whole, mirror: "absent" })).toBe(LIVE_CACHE_CONTROL);
+  });
+
+  it("keeps a page whose mirror card read failed for a minute only", () => {
+    expect(landingCacheControl({ ...whole, mirror: "failed" })).toBe(SHORT_CACHE_CONTROL);
+    expect(landingCacheControl({ ...whole, mirror: "failed", statsAvailable: false })).toBe(
+      NO_STORE,
+    );
+  });
 
   it("keeps a card ranked from the catalog's own counts for a minute, not half a day", () => {
     expect(landingCacheControl({ ...whole, citedFromCatalog: true })).toBe(SHORT_CACHE_CONTROL);
