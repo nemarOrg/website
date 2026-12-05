@@ -20,6 +20,9 @@ const SITE_COPY: Readonly<Record<string, string>> = Object.freeze({
   "note.missing": "{count} missing",
   "note.above": "{count} above {edge}",
   "note.of_total": "of {total}",
+  "conformance.issue_codes": "Issue codes ({count})",
+  "conformance.error": "error",
+  "conformance.warning": "warning",
 });
 
 const PLACEHOLDER = /\{([^{}]*)\}/g;

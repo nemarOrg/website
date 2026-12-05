@@ -10,7 +10,8 @@ import { qualityCopy } from "../copy";
 import { STALE_GLYPH, STATE_LOOK, VALUE_LOOK } from "../states";
 import type { StaleNote } from "../version";
 
-const glyph = (text: string): Element =>
+/** A glyph, as decoration: the words beside it carry the state. */
+export const glyph = (text: string): Element =>
   h("span", { class: "dq-glyph", "aria-hidden": "true" }, text);
 
 /**

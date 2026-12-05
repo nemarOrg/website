@@ -14,7 +14,7 @@ import { displayValue } from "../src/lib/quality/render/numbers";
 import { ringFits } from "../src/lib/quality/render/ring";
 import { LINE_NOISE_SLOT, RING_SLOTS } from "../src/lib/quality/render/signal-card";
 import { dataQualityTree } from "../src/lib/quality/render/tab";
-import { inputOf } from "./quality-tab-fixtures";
+import { inputOf, metadataInputOf } from "./quality-tab-fixtures";
 
 const tree = (page: QualityPage) => dataQualityTree(page, "t");
 const byClass = (root: Element, cls: string) =>
@@ -210,5 +210,147 @@ describe("a shown summary", () => {
     const how = byClass(card, "dq-how")[0];
     expect(textOf(how)).toContain("nemar-ica");
     expect(textOf(how)).toContain("1.0.0-b2");
+  });
+});
+
+describe("the Metadata panel (website#626)", () => {
+  const treeOf = (name: Parameters<typeof metadataInputOf>[0], over = {}) =>
+    tree(evaluateQuality(metadataInputOf(name, over)));
+  const panel = (root: Element) => byClass(root, "dq-panel--metadata")[0];
+  const rowOf = (root: Element, id: string) =>
+    byClass(panel(root), "dq-item").find((e) => e.attrs["data-element"] === id) as Element;
+  const PARTIAL = treeOf("eeg-partial");
+  const MIRROR = treeOf("mirror");
+
+  it("lists every metadata element in inventory order, each row an anchor", () => {
+    const rows = byClass(panel(PARTIAL), "dq-item");
+    const expected = INVENTORY.elements.filter((e) => e.axis === "metadata");
+    expect(rows.map((r) => r.attrs["data-element"])).toEqual(expected.map((e) => e.id));
+    expect(rows.map((r) => r.attrs.id)).toEqual(
+      expected.map((e) => `t-${e.id.replace(/\./g, "-")}`),
+    );
+  });
+
+  it("a row shows its value's glyph and word and its coverage; a placeholder is not present", () => {
+    const row = rowOf(PARTIAL, "metadata.task_description");
+    expect(textOf(byClass(row, "dq-item-glyph")[0])).toBe("≈");
+    expect(textOf(byClass(row, "dq-word")[0])).toBe("declared as n/a");
+    expect(textOf(byClass(row, "dq-cov")[0])).toBe("6 of 6 recordings");
+    expect(textOf(row)).not.toContain("present");
+    const present = rowOf(PARTIAL, "metadata.readme");
+    expect(textOf(byClass(present, "dq-item-glyph")[0])).toBe("✓");
+    // A dataset-level element is the dataset once: no coverage beside it.
+    expect(byClass(present, "dq-cov")).toEqual([]);
+  });
+
+  it("one tally line of states above the list, and none under a banner", () => {
+    const lines = byClass(panel(PARTIAL), "dq-tally");
+    expect(lines.map(textOf)).toEqual([
+      "2 present · 8 declared as n/a · 1 absent · 2 not processed",
+    ]);
+    expect(byClass(panel(NOT_PROCESSED), "dq-tally")).toEqual([]);
+    expect(byClass(byClass(PARTIAL, "dq-panel--annotation")[0], "dq-tally")).toEqual([]);
+  });
+
+  it("a fix link only where a row has a fix with a page", () => {
+    for (const row of byClass(panel(PARTIAL), "dq-item")) {
+      const value = byClass(row, "dq-word").map(textOf)[0];
+      const links = byClass(row, "dq-fix-link");
+      const fixable = value === "declared as n/a" || value === "absent";
+      expect(links.length, String(row.attrs["data-element"])).toBe(fixable ? 1 : 0);
+      for (const link of links) {
+        expect(link.attrs.href).toMatch(/^https:\/\/docs\.nemar\.org\/quality\//);
+        expect(textOf(link)).toBe("How to fix this");
+      }
+    }
+  });
+
+  it("on a mirror a fix reads upstream and links nowhere", () => {
+    const fixes = byClass(panel(MIRROR), "dq-fix");
+    expect(fixes.length).toBeGreaterThan(0);
+    for (const fix of fixes) {
+      expect(textOf(fix)).toMatch(/^fix upstream \(mirror\): /);
+      expect(byClass(fix, "dq-fix-link")).toEqual([]);
+    }
+  });
+
+  it("a not computable row links each element it waits on to that element's row", () => {
+    const row = rowOf(MIRROR, "metadata.labels_1020");
+    const note = byClass(row, "dq-item-note")[0];
+    expect(textOf(note)).toBe("Not computable: Channel types is absent.");
+    const links = [...walk(note)].filter((e) => e.tag === "a");
+    expect(links.map((a) => [textOf(a), a.attrs.href])).toEqual([
+      ["Channel types", "#t-metadata-channel_types"],
+    ]);
+    const ids = new Set([...walk(MIRROR)].map((e) => e.attrs.id));
+    expect(ids.has("t-metadata-channel_types")).toBe(true);
+  });
+
+  it("says a shared state sentence once, and no row repeats its state word as a note", () => {
+    const meg = treeOf("meg");
+    const text = textOf(panel(meg));
+    expect(text.split("Not processed yet.").length - 1).toBe(1);
+    expect(text).toContain("Not applicable: MEG has no 10-20 labels.");
+    const unknown = treeOf("unknown");
+    expect(byClass(panel(unknown), "dq-item-note")).toEqual([]);
+    expect(byClass(panel(unknown), "dq-notes").map(textOf).join("")).not.toMatch(/unknown/);
+  });
+
+  it("counts a partly unknown row's other classes beside its coverage", () => {
+    const row = rowOf(treeOf("unreadable"), "metadata.task_description");
+    expect(textOf(byClass(row, "dq-cov")[0])).toBe("4 of 6 recordings");
+    expect(textOf(byClass(row, "dq-item-classes")[0])).toBe("2 unknown");
+  });
+
+  it("names the checker only in the footer, with the record's provenance", () => {
+    const how = byClass(panel(PARTIAL), "dq-how")[0];
+    const text = textOf(how);
+    for (const part of ["nemar-metadata", "1.0.0", "cccccccc", "2026-12-01"]) {
+      expect(text).toContain(part);
+    }
+    expect(text).not.toContain("c".repeat(9));
+    const outside = textOf(panel(PARTIAL)).replace(text, "");
+    expect(outside).not.toContain("nemar-metadata");
+    // No element id of the inventory in the panel's text.
+    for (const e of INVENTORY.elements) expect(textOf(panel(PARTIAL))).not.toContain(e.id);
+  });
+
+  it("marks a stale record in the header, and an older checker in the footer", () => {
+    const stale = treeOf("eeg-full", { currentVersion: "v1.2.0" });
+    const head = byClass(panel(stale), "dq-panel-head")[0];
+    expect(textOf(head)).toContain("Computed on dataset 1.0.0; the current version is 1.2.0.");
+    expect(byClass(byClass(panel(PARTIAL), "dq-panel-head")[0], "dq-stale")).toEqual([]);
+  });
+
+  it("a refused record keeps every row under one banner with the site's sentence", () => {
+    const input = metadataInputOf("eeg-full");
+    (
+      input.document as { extensions: { metadataQuality: { stale?: boolean } } }
+    ).extensions.metadataQuality.stale = true;
+    const refused = panel(tree(evaluateQuality(input)));
+    expect(byClass(refused, "dq-banner")).toHaveLength(1);
+    expect(textOf(byClass(refused, "dq-banner")[0])).toContain("this page cannot show it");
+    expect(byClass(refused, "dq-item")).toHaveLength(13);
+    expect(byClass(refused, "dq-how")).toEqual([]);
+  });
+
+  it("the conformance line: its counts, and its issue codes behind a disclosure", () => {
+    const line = byClass(MIRROR, "dq-pre-line").find(
+      (e) => e.attrs["data-element"] === "precondition.conformance",
+    ) as Element;
+    expect(textOf(line)).toContain("Fails the BIDS validator 3.0.2: 2 errors, 2 warnings.");
+    const detail = byClass(line, "dq-pre-detail")[0];
+    expect(detail.tag).toBe("details");
+    const codes = [...walk(detail)].filter((e) => e.tag === "code").map(textOf);
+    expect(codes).toEqual(
+      expect.arrayContaining(["FILENAME_MISMATCH", "JSON_KEY_REQUIRED.Name", "@bids/validator"]),
+    );
+    expect(textOf(detail)).toContain("Issue codes (4)");
+    // Codes and counts only: no path of the dataset.
+    expect(textOf(detail)).not.toMatch(/sub-\d/);
+    const none = byClass(treeOf("meg"), "dq-pre-line").find(
+      (e) => e.attrs["data-element"] === "precondition.conformance",
+    ) as Element;
+    expect(byClass(none, "dq-pre-detail")).toEqual([]);
   });
 });
