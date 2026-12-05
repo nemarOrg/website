@@ -117,6 +117,7 @@ describe("staticSitemapEntries", () => {
       `${MARKETING_BASE_URL}/support`,
       `${MARKETING_BASE_URL}/privacy`,
       `${MARKETING_BASE_URL}/terms`,
+      `${MARKETING_BASE_URL}/quality/metadata`,
     ]);
     expect(entries.every((e) => e.lastmod === null)).toBe(true);
   });

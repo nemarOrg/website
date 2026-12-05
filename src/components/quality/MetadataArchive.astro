@@ -1,0 +1,35 @@
+---
+/**
+ * The archive page's body (website#626; nemar-cli ADR 0146): the archive-wide tally of the metadata
+ * items, or the sentence for why there is none, drawn on the server by `sharesTree` and printed
+ * with `toHtml`, which escapes every stored text. The page (`src/pages/quality/metadata.astro`)
+ * reads the tally and hands the outcome here, so this component fetches nothing. The only client
+ * code is the (i) tips' Escape key.
+ */
+import "../../styles/quality-views.css";
+import "../../styles/data-quality.css";
+import "../../styles/quality-archive.css";
+import { toHtml } from "../../lib/quality-views/tree";
+import { INVENTORY } from "../../lib/quality/inventory";
+import { sharesTree } from "../../lib/quality/render/shares";
+import type { SharesOutcome } from "../../lib/quality/shares-api";
+import { siteCopy } from "../../lib/quality/site-copy";
+
+interface Props {
+  outcome: SharesOutcome;
+}
+
+const { outcome } = Astro.props;
+---
+
+<div class="container qa-page">
+  <h1>{siteCopy("archive.title")}</h1>
+  <p class="qa-lede">{siteCopy("archive.lede")}</p>
+  <Fragment set:html={toHtml(sharesTree(outcome, INVENTORY, "qa"))} />
+</div>
+
+<script>
+  import { bindInfoTips } from "../../lib/quality/info-tip-client";
+
+  bindInfoTips(document);
+</script>

@@ -205,6 +205,7 @@ jobs:
             /shared/contract/publication-review-copy.ts
             /shared/contract/publish-metrics.ts
             /shared/contract/quality/
+            /shared/contract/quality-archive.ts
             /shared/contract/quality-route.ts
             /shared/oidc.ts
             /shared/publication-limits.ts
@@ -232,6 +233,8 @@ jobs:
           NEMAR_CLI_PUBLISH_METRICS_CONTRACT: nemar-cli-contract/shared/contract/publish-metrics.ts
           NEMAR_CLI_QUALITY_CONTRACT: nemar-cli-contract/shared/contract/quality/SHA256SUMS.json
           NEMAR_CLI_QUALITY_ROUTE: nemar-cli-contract/shared/contract/quality-route.ts
+          # Strict, red until nemar-cli epic #2524 reaches `dev` (the archive tally's contract).
+          NEMAR_CLI_QUALITY_SHARES: nemar-cli-contract/shared/contract/quality-archive.ts
           NEMAR_CLI_QUALITY_VIEWS: nemar-cli-contract/shared/contract/neuroschema/views/SHA256SUMS.json
           NEMAR_CLI_REVIEW_COPY: nemar-cli-contract/shared/contract/publication-review-copy.ts
           NEMAR_CLI_VALIDATOR_PIN: nemar-cli-contract/validator-version.json

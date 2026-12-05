@@ -324,6 +324,16 @@ describe("the Metadata panel (website#626)", () => {
     for (const e of INVENTORY.elements) expect(textOf(panel(PARTIAL))).not.toContain(e.id);
   });
 
+  it("links to the archive page from the Metadata panel only, with no archive number", () => {
+    const foot = byClass(panel(PARTIAL), "dq-panel-foot");
+    expect(foot).toHaveLength(1);
+    const links = [...walk(foot[0])].filter((e) => e.tag === "a");
+    expect(links.map((a) => a.attrs.href)).toEqual(["/quality/metadata"]);
+    expect(textOf(foot[0])).not.toMatch(/\d/);
+    expect(byClass(byClass(PARTIAL, "dq-panel--annotation")[0], "dq-panel-foot")).toEqual([]);
+    expect(byClass(panel(NOT_PROCESSED), "dq-panel-foot")).toHaveLength(1);
+  });
+
   it("marks a stale record in the header, and an older checker in the footer", () => {
     const stale = treeOf("eeg-full", { currentVersion: "v1.2.0" });
     const head = byClass(panel(stale), "dq-panel-head")[0];
