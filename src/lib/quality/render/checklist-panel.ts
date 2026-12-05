@@ -160,7 +160,9 @@ export function provenanceRows(p: StoredProvenance): Element[] {
 
 /**
  * "How this was computed": a record's provenance behind a disclosure, with its producer's stale
- * note when the record came from an older one. The only place a tool name or version is printed.
+ * note when the record came from an older one. Tool names and versions are printed here and, for
+ * now, in the conformance sentence, which prints the validator version; nemarOrg/nemar-cli#2886
+ * is the change that will make this the only place.
  */
 export function howComputed(provenance: StoredProvenance, stale: CheckerStale | null): Element {
   return h(
