@@ -294,6 +294,31 @@ describe("segmentWidths", () => {
     expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 6);
   });
 
+  it("is total: no negative width and never more than the whole, off its precondition too", () => {
+    // Seven counts of 1 against 1000: the thin segments leave the wider ones no room.
+    const far = segmentWidths([1, 1, 1, 1, 1, 1, 1], 1000);
+    expect(far).toEqual([1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5].map(() => MIN_WIDTH));
+    const inputs: [number[], number][] = [
+      [[1, 1, 1, 1, 1, 1, 1], 1000],
+      [[1, 0, 2], 1000],
+      [[900, 900, 1], 1000],
+      [[5, -3, 0], 10],
+      [[1, 2], 0],
+      [Array.from({ length: 80 }, () => 1), 100000],
+    ];
+    for (const [counts, total] of inputs) {
+      const widths = segmentWidths(counts, total);
+      expect(widths).toHaveLength(counts.length);
+      for (const [i, w] of widths.entries()) {
+        expect(w).toBeGreaterThanOrEqual(0);
+        if (counts[i] <= 0) expect(w).toBe(0);
+      }
+      expect(widths.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(100 + 1e-9);
+    }
+    expect(segmentWidths([1, 2], 0)).toEqual([0, 0]);
+    expect(segmentWidths([900, 900, 1], 1000).reduce((a, b) => a + b, 0)).toBeCloseTo(100, 6);
+  });
+
   it("the drawing alone is widened: the label and the table keep the stored counts", () => {
     const shares = answer();
     shares.datasets_public = 900;

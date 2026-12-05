@@ -69,18 +69,27 @@ export const MIN_WIDTH = 1.5;
  * The drawn widths of a bar's segments, from their counts: each its share of `W`, except that a
  * share above zero and under `MIN_WIDTH` is drawn at `MIN_WIDTH`, taken from the wider segments in
  * proportion, so the widths still add up to the same whole. A count of zero has no width.
+ *
+ * Precondition: the counts are not negative and add up to `total` (`sharesValid` enforces it for a
+ * bar), and then the widths add up to `W`. The function is total all the same: for any input no
+ * width is negative and the widths never add up to more than `W`. A count that is not a positive
+ * number has no width, counts that add up to more than `total` are drawn in proportion over `W`,
+ * and when the thin segments leave the wider ones no room, every segment that holds a dataset is
+ * drawn at the least width (or at an equal part of `W`, were there too many for that).
  */
 export function segmentWidths(counts: readonly number[], total: number): number[] {
-  const raw = counts.map((count) => (count / total) * W);
-  const whole = raw.reduce((a, b) => a + b, 0);
+  const shares = counts.map((count) => (total > 0 && count > 0 ? (count / total) * W : 0));
+  const sum = shares.reduce((a, b) => a + b, 0);
+  if (!Number.isFinite(sum) || sum === 0) return shares.map(() => 0);
+  const raw = sum > W ? shares.map((w) => (w * W) / sum) : shares;
+  const whole = Math.min(sum, W);
+  const least = Math.min(MIN_WIDTH, W / raw.filter((w) => w > 0).length);
   const floored = new Set<number>();
   for (;;) {
-    const free = whole - MIN_WIDTH * floored.size;
+    const free = whole - least * floored.size;
     const wide = raw.reduce((a, w, i) => (floored.has(i) ? a : a + w), 0);
-    const widths = raw.map((w, i) =>
-      floored.has(i) ? MIN_WIDTH : wide > 0 ? (w * free) / wide : 0,
-    );
-    const thin = widths.findIndex((w, i) => !floored.has(i) && w > 0 && w < MIN_WIDTH);
+    const widths = raw.map((w, i) => (floored.has(i) ? least : wide > 0 ? (w * free) / wide : 0));
+    const thin = widths.findIndex((w, i) => !floored.has(i) && raw[i] > 0 && w < least);
     if (thin === -1) return widths;
     floored.add(thin);
   }
