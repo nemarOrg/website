@@ -4,8 +4,8 @@
   "generated_by": "scripts/copy-quality-views-vocabulary.mjs",
   "note": "Do not hand-edit; rerun the script against nemar-cli. copied_from_commit is informational: the drift test compares digests, never the commit.",
   "item_set_version": "1.0.0",
-  "neuroschema_version": "0.7.0",
-  "copied_from_commit": "7736cb96d26d6813d0dcc6149a004a5a1c64f832",
+  "neuroschema_version": "0.8.0",
+  "copied_from_commit": "470c1f07fcf95b713ae997d5c107bd34a333975f",
   "files": [
     {
       "path": "copy.json",
@@ -17,7 +17,7 @@
       "path": "inventory.json",
       "copy": "src/lib/quality/vocabulary/inventory.json",
       "size": 37075,
-      "sha256": "9aff3106205fad5d32a425d9f4f5e98d35327483563ba20abad4cc13469fe578"
+      "sha256": "6c953f13e9d832244c6e6f8f336598c01640bb7689b522acf045d80471b7106c"
     }
   ]
 }
