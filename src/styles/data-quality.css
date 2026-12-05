@@ -83,6 +83,22 @@
   color: var(--color-fg);
   font-weight: var(--fw-medium);
 }
+/* The conformance line's issue codes and provenance open under the line, at its full width. */
+.dq .dq-pre-detail {
+  flex-basis: 100%;
+}
+.dq .dq-pre-detail > :where(ul, dl, p) {
+  margin: var(--space-1) 0 0;
+}
+.dq .dq-pre-how {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px var(--space-3);
+}
+.dq .dq-pre-how dd {
+  margin: 0;
+  min-inline-size: 0;
+}
 
 /* ── Panels and tiles ────────────────────────────────────────────────── */
 
@@ -113,9 +129,11 @@
   color: var(--color-fg-muted);
   font-size: var(--fs-xs);
 }
+/* Metadata takes two thirds (its checklist runs in two columns), Annotation one third, so the three
+   checklist columns are equal and the two panels end at about the same height. */
 .dq .dq-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -649,23 +667,92 @@
 
 /* ── Checklists ──────────────────────────────────────────────────────── */
 
+/* As many columns as fit at 200 px each, at most two: two in the Metadata panel when the tab is
+   wide, one in the Annotation panel and on a phone. Rows run down the first column, then the second
+   (inventory order), and a row never splits across columns. */
 .dq .dq-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1) var(--space-4);
+  columns: 200px 2;
+  column-gap: var(--space-4);
 }
+/* A row: its glyph, then its label block (the name, and under it the word, the coverage, the
+   reason and the fix). */
 .dq .dq-item {
+  display: grid;
+  grid-template-columns: 1.25em minmax(0, 1fr);
+  column-gap: var(--space-1);
+  align-items: baseline;
+  min-inline-size: 0;
+  break-inside: avoid;
+  padding-block-end: var(--space-2);
+  scroll-margin-block-start: var(--space-8);
+}
+.dq .dq-item:target .dq-name-text {
+  text-decoration: underline;
+  text-decoration-color: var(--color-link);
+  text-underline-offset: 3px;
+}
+.dq .dq-item-body {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-2);
-  padding-block: 2px;
+  flex-direction: column;
   min-inline-size: 0;
 }
-.dq .dq-item .dq-mark {
+/* A long name wraps inside its column, and its (i) follows its last word. */
+.dq .dq-item .dq-name {
+  display: inline;
+  white-space: normal;
+  text-wrap: balance;
+}
+.dq .dq-item .dq-name .dq-tipwrap {
+  margin-inline-start: 2px;
+  vertical-align: middle;
+}
+.dq .dq-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--color-fg-muted);
+}
+.dq .dq-item-meta .dq-cov,
+.dq .dq-item-meta .dq-word {
+  white-space: nowrap;
+}
+.dq .dq-item-classes,
+.dq .dq-item-note,
+.dq .dq-fix {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-fg-muted);
+  text-wrap: pretty;
+}
+.dq .dq-item-classes {
+  font-variant-numeric: tabular-nums;
+}
+.dq .dq-fix--upstream {
+  font-style: italic;
+}
+.dq .dq-fix-link {
+  margin-inline-start: var(--space-1);
+}
+.dq :where(.dq-fix, .dq-item-note, .dq-panel-foot) a {
+  color: var(--color-link);
+  text-underline-offset: 3px;
+}
+.dq .dq-tally {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dq .dq-issues {
+  list-style: none;
+  padding: 0;
+}
+.dq .dq-panel-foot {
+  margin: 0;
   font-size: var(--fs-xs);
 }
 .dq .dq-item--banner .dq-name-text {
@@ -772,11 +859,6 @@
   .dq .dq-ringcell > svg,
   .dq .dq-ringcell > .dq-ring-alt {
     grid-row: 1 / span 4;
-  }
-}
-@container dq (min-width: 1100px) {
-  .dq .dq-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (prefers-reduced-motion: reduce) {
