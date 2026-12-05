@@ -95,6 +95,48 @@ export function segmentWidths(counts: readonly number[], total: number): number[
   }
 }
 
+/**
+ * The mark a segment is filled with where its carrier is a pattern (the others are a solid fill or
+ * an outline, in quality-archive.css): the pattern's tile and the rectangles drawn in it, in the
+ * bar's own units. A tile as wide as the bar has no seam.
+ */
+type Mark = {
+  readonly tile: number;
+  readonly rects: readonly (readonly [x: number, y: number, width: number, height: number])[];
+};
+const MARKS: Readonly<Record<string, Mark>> = {
+  // In some recordings: the lower half of the bar.
+  some: { tile: W, rects: [[0, H / 2, W, H / 2]] },
+  // Declared as n/a only: vertical stripes.
+  placeholder: { tile: 1.2, rects: [[0, 0, 0.6, H]] },
+  // Not applicable: one line along the middle, the state's dash.
+  not_applicable: { tile: W, rects: [[0, H / 2 - 0.6, W, 1.2]] },
+  // Not determined, withheld or failed: a checkerboard.
+  other: {
+    tile: 2.4,
+    rects: [
+      [0, 0, 1.2, H / 2],
+      [1.2, H / 2, 1.2, H / 2],
+    ],
+  },
+};
+
+function pattern(id: string, key: string, mark: Mark): Element {
+  return h(
+    "pattern",
+    { id, width: String(mark.tile), height: String(H), patternUnits: "userSpaceOnUse" },
+    ...mark.rects.map(([x, y, width, height]) =>
+      h("rect", {
+        class: `qa-mark qa-mark--${key}`,
+        x: String(x),
+        y: String(y),
+        width: String(width),
+        height: String(height),
+      }),
+    ),
+  );
+}
+
 /** The state of an item with no count to show, and its mark: the contract's glyph and word. */
 const NO_COUNT_STATE = "not_processed";
 const noCountWord = (): string => qualityCopy(`state_word.${NO_COUNT_STATE}`);
@@ -118,17 +160,8 @@ function bar(
   label: string,
   hatchId: string,
 ): Element {
+  const marks: Child[] = [];
   const rects: Child[] = [
-    // The placeholder segment's stripes: a pattern, so it differs from its neighbors without hue.
-    h(
-      "defs",
-      {},
-      h(
-        "pattern",
-        { id: hatchId, width: "1.2", height: String(H), patternUnits: "userSpaceOnUse" },
-        h("rect", { class: "qa-hatch", x: "0", y: "0", width: "0.6", height: String(H) }),
-      ),
-    ),
     h("rect", { class: "qa-track", x: "0", y: "0", width: String(W), height: String(H) }),
   ];
   if (item !== null && total > 0) {
@@ -139,11 +172,13 @@ function bar(
     let x = 0;
     for (const [i, segment] of SEGMENTS.entries()) {
       const width = widths[i];
+      const mark = MARKS[segment.key];
       if (width > 0) {
+        if (mark) marks.push(pattern(`${hatchId}-${segment.key}`, segment.key, mark));
         rects.push(
           h("rect", {
             class: `qa-seg qa-seg--${segment.key}`,
-            ...(segment.key === "placeholder" ? { fill: `url(#${hatchId})` } : {}),
+            ...(mark ? { fill: `url(#${hatchId}-${segment.key})` } : {}),
             x: x.toFixed(3),
             y: "0",
             width: width.toFixed(3),
@@ -163,6 +198,7 @@ function bar(
       role: "img",
       "aria-label": label,
     },
+    ...(marks.length > 0 ? [h("defs", {}, ...marks)] : []),
     ...rects,
   );
 }

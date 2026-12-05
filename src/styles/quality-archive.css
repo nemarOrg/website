@@ -5,13 +5,22 @@
  * them. One row per item: its name, its bar on the shared scale, its count; on a phone the bar
  * falls under the name.
  *
- * What tells the segments apart: one ramp of tone, strongest for "in every recording" and falling
- * through "in some", "absent", "not determined, withheld or failed" and "not applicable" to the
- * track's own tone for "not processed", in that order in both themes; the "declared as n/a only"
- * segment is striped, the only pattern. A bar's segments keep one fixed order, the key's. Tone is
- * not the only carrier: the key names every segment, and each bar's label and the data table give
- * every count. A segment that holds a dataset is never narrower than its ground-colored stroke
- * (`MIN_WIDTH` in shares.ts).
+ * What tells the segments apart is a mark for each, never its tone or hue alone, so any two of them
+ * that meet in a bar differ by shape:
+ *   in every recording                     a solid fill of the link color;
+ *   in some recordings                     the lower half filled with the link color;
+ *   declared as n/a only                   vertical stripes;
+ *   absent                                 hollow: the ground's color inside a solid outline;
+ *   not applicable                         one line along the middle (the state's dash);
+ *   not determined, withheld or failed     a checkerboard;
+ *   not processed                          the track's tone inside a dashed outline.
+ * Every mark but the two link fills is drawn in `--color-fg-subtle`, and every mark is at least 3:1
+ * against the ground in both themes (e2e/metadata-archive.spec.ts measures it). A bar's segments keep
+ * one fixed order, the key's, and a key swatch carries its segment's mark. The key names every
+ * segment, and each bar's label and the data table give every count. Each segment is clipped to its
+ * own box, so an outline lies inside it and a ground-colored hairline parts two neighbors. A segment
+ * that holds a dataset is never narrower than `MIN_WIDTH` (shares.ts), which leaves a hollow segment
+ * its two outline edges and the ground between them on the narrowest bar.
  */
 
 .qa-page {
@@ -83,44 +92,68 @@
   fill: var(--color-link);
   background: var(--color-link);
 }
-.qa .qa-seg--some {
-  fill: color-mix(in srgb, var(--color-link) 60%, var(--color-bg));
-  background: color-mix(in srgb, var(--color-link) 60%, var(--color-bg));
-}
-/* Declared as n/a only: vertical stripes (in a bar, the fill is the bar's own pattern). */
-.qa .qa-hatch {
+/* In a bar the patterned segments take their fill from the bar's own patterns (shares.ts). */
+.qa .qa-mark {
   fill: var(--color-fg-subtle);
+}
+.qa .qa-mark--some {
+  fill: var(--color-link);
+}
+.qa .qa-swatch.qa-seg--some {
+  background: linear-gradient(to bottom, var(--q-placeholder-track) 50%, var(--color-link) 50%);
 }
 .qa .qa-swatch.qa-seg--placeholder {
   background: repeating-linear-gradient(
     90deg,
     var(--color-fg-subtle) 0 2px,
-    var(--color-bg) 2px 4px
+    var(--q-placeholder-track) 2px 4px
   );
 }
-/* Absent is weaker than held, in both themes: a foreground gray set back toward the ground. */
 .qa .qa-seg--none {
-  fill: color-mix(in srgb, var(--color-fg-subtle) 70%, var(--color-bg));
-  background: color-mix(in srgb, var(--color-fg-subtle) 70%, var(--color-bg));
+  fill: var(--color-bg);
+  background: var(--color-bg);
 }
-.qa .qa-seg--not_applicable {
-  fill: var(--color-border);
-  background: var(--color-border);
+.qa .qa-swatch.qa-seg--not_applicable {
+  background: linear-gradient(
+    to bottom,
+    var(--q-placeholder-track) 5px,
+    var(--color-fg-subtle) 5px 7px,
+    var(--q-placeholder-track) 7px
+  );
 }
-.qa .qa-seg--other {
-  fill: color-mix(in srgb, var(--color-fg-subtle) 40%, var(--color-bg));
-  background: color-mix(in srgb, var(--color-fg-subtle) 40%, var(--color-bg));
+.qa .qa-swatch.qa-seg--other {
+  background: repeating-conic-gradient(
+      var(--color-fg-subtle) 0 25%,
+      var(--q-placeholder-track) 0 50%
+    )
+    0 0 / 6px 6px;
 }
 .qa .qa-seg--not_processed {
   fill: var(--q-placeholder-track);
   background: var(--q-placeholder-track);
-  outline: 1px dashed var(--q-placeholder);
+}
+.qa .qa-swatch.qa-seg--none {
+  outline: 1px solid var(--color-fg-subtle);
   outline-offset: -1px;
 }
+.qa .qa-swatch.qa-seg--not_processed {
+  outline: 1px dashed var(--color-fg-subtle);
+  outline-offset: -1px;
+}
+/* Clipped to its own box: half the stroke shows, inside the segment. */
 .qa svg .qa-seg {
   stroke: var(--color-bg);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
+  clip-path: inset(0) fill-box;
+}
+.qa svg .qa-seg--none,
+.qa svg .qa-seg--not_processed {
+  stroke: var(--color-fg-subtle);
+  stroke-width: 2;
+}
+.qa svg .qa-seg--not_processed {
+  stroke-dasharray: 3 2;
 }
 .qa .qa-key {
   list-style: none;
