@@ -17,18 +17,29 @@
  *   the element's exported variable (`measured`, coverage `n` of the recordings discovered, or
  *   `unknown` when no recording gave a value), another producer's element (`not_processed`), a
  *   prerequisite that is absent or not computable (`not_computable`), else `unknown`;
- * - Metadata and Annotation: `not_processed` until their records exist (phase 1b reads
- *   `extensions.metadataQuality` and `annotationQuality` and hands their rows to `mergeItemResults`).
+ * - Metadata: the rows of `extensions.metadataQuality`, checked by `readMetadataQuality` and laid
+ *   over the elements by `mergeItemResults` (website#626); an element the record has no row for is
+ *   `not_processed`; a record a guard refuses makes every element `failed` with the site's sentence
+ *   in the banner; no record, `not_processed`.
+ * - Annotation: `not_processed` until its record exists.
+ * - The conformance line: the summary of `extensions.conformance`, checked by `readConformance`.
  *
  * A panel with no measured element gets one banner, the plurality state; an element repeats nothing
- * the banner says. `stale` is derived from the recorded dataset version, never stored. "Partial" is
- * not a state: a measured element prints its coverage.
+ * the banner says. `stale` is derived from the recorded dataset and checker versions, never stored.
+ * "Partial" is not a state: a measured element prints its coverage. A placeholder is never counted
+ * as present: a row's value is the first of present, placeholder and absent that any unit has, and
+ * its coverage counts the units of that value alone (nemar-cli's `shared/metadata-quality/rules.ts`).
+ *
+ * A fix is the inventory's sentence for what would complete an element, for a row that is absent,
+ * a placeholder, partly missing or not computable, when an author or a curator can act on it. On an
+ * OpenNeuro mirror an author's fix reads "fix upstream (mirror)": the dataset is corrected at its
+ * source, not here.
  */
 
 import { formatBytes } from "../format";
 import { type RecipeSummary, readQualitySummary } from "../quality-views/dataset-summary";
 import { modalityVariant } from "../tags";
-import { placeholdersOf, qualityCopy } from "./copy";
+import { COPY_KEYS, placeholdersOf, qualityCopy } from "./copy";
 import {
   DATATYPES,
   type Datatype,
@@ -36,8 +47,16 @@ import {
   type Inventory,
   type InventoryElement,
 } from "./inventory";
+import {
+  type ConformanceIssue,
+  type ItemCounts,
+  type StoredProvenance,
+  readConformance,
+  readMetadataQuality,
+} from "./item-guards";
 import { BANNER_PRECEDENCE, type ItemValue, type QualityState } from "./states";
-import { type StaleNote, staleNote } from "./version";
+import { type TallyEntry, tally } from "./tally";
+import { type CheckerStale, type StaleNote, checkerStale, staleNote } from "./version";
 
 export interface Integrity {
   /** The catalog row's `data_complete`: 1 complete, 0 incomplete, null not audited. */
@@ -54,6 +73,8 @@ export interface ItemResult {
   readonly with: number | null;
   readonly of: number | null;
   readonly reason: string | null;
+  /** The applicable units per class, on a measured row that counts them. */
+  readonly counts?: ItemCounts;
 }
 
 export interface QualityInput {
@@ -68,14 +89,17 @@ export interface QualityInput {
   readonly viewedVersion?: string | null;
   /** null when the catalog row is unavailable. */
   readonly integrity: Integrity | null;
-  /** An OpenNeuro mirror (`provenance.kind === "derived"`); its wording arrives with phase 1b. */
+  /** An OpenNeuro mirror (`provenance.kind === "derived"`): an author's fix is made upstream. */
   readonly mirror: boolean;
   /**
    * The catalog row says the dataset is not public. Required, so a caller states it: the page
    * passes false only when the row is unavailable (`metadata.json` is served for public datasets).
    */
   readonly notPublic: boolean;
-  /** Metadata and annotation item results (phase 1b); none in phase 0b. */
+  /**
+   * Item results beside the document's own records (annotation rows, until its record exists). A
+   * row of the document's `metadataQuality` record wins over one given here for the same element.
+   */
   readonly items?: readonly ItemResult[];
 }
 
@@ -84,11 +108,23 @@ export interface Coverage {
   readonly of: number;
 }
 
+/** What would complete an element. */
+export interface Fix {
+  readonly sentence: string;
+  /** The documentation page of the fix, or null (an upstream fix links nowhere). */
+  readonly href: string | null;
+  /** The fix is made at the dataset's source, not on NEMAR. */
+  readonly upstream: boolean;
+}
+
 export interface ElementResult {
   readonly element: InventoryElement;
   readonly state: QualityState;
   readonly value: ItemValue | null;
+  /** The units of `value` among the applicable ones (a placeholder is never counted as present). */
   readonly coverage: Coverage | null;
+  /** The applicable units per class, when the record counts them. */
+  readonly counts: ItemCounts | null;
   /** A reason word of the inventory, or a public failure code for `failed`. */
   readonly reason: string | null;
   /** Element ids, for `not_computable`. */
@@ -99,6 +135,8 @@ export interface ElementResult {
   readonly gate: boolean;
   /** The element's own sentence, or null when it is measured or the banner says it. */
   readonly sentence: string | null;
+  /** What would complete the element, or null. */
+  readonly fix: Fix | null;
 }
 
 export interface PanelBanner {
@@ -124,13 +162,35 @@ export interface Panel {
   readonly axis: "metadata" | "annotation";
   readonly elements: readonly ElementResult[];
   readonly banner: PanelBanner | null;
+  /** The record was computed on an older dataset version than the current one. */
   readonly stale: StaleNote | null;
+  /** The record was computed by an older checker than the inventory's current one. */
+  readonly checkerStale: CheckerStale | null;
+  /** The rows by the word each shows, zero counts left out; empty under a banner. Not a score. */
+  readonly tally: readonly TallyEntry[];
+  /** The record's provenance, for the "How this was computed" footer; null without a record. */
+  readonly provenance: StoredProvenance | null;
+  /** The site's sentence when a guard refused the record, else null. */
+  readonly refused: string | null;
+}
+
+/** What the conformance line shows beyond its sentence, from a checked `extensions.conformance`. */
+export interface ConformanceDetail {
+  readonly issues: readonly ConformanceIssue[];
+  /** Issue codes the record left out of its list. */
+  readonly truncated: number;
+  readonly provenance: StoredProvenance;
+  readonly stale: StaleNote | null;
+  /** The summary came from an older validator than the inventory's current one. */
+  readonly validatorStale: CheckerStale | null;
 }
 
 export interface QualityPage {
   /** "Quality of version X, the latest." when the page shows another version; else null. */
   readonly versionNote: string | null;
   readonly preconditions: readonly ElementResult[];
+  /** The conformance line's detail, or null when no checked summary is stored. */
+  readonly conformance: ConformanceDetail | null;
   /** At least one. */
   readonly signal: readonly SignalCard[];
   readonly metadata: Panel;
@@ -168,8 +228,8 @@ export function datatypesOf(modalities: readonly string[]): Datatype[] {
 const datatypeWords = (datatypes: readonly Datatype[]): string =>
   datatypes.map((d) => qualityCopy(`datatype.${d}`)).join(", ");
 
-/** An element's result before its panel writes the sentences. */
-export type Draft = Omit<ElementResult, "sentence">;
+/** An element's result before its panel writes the sentences and the fix. */
+export type Draft = Omit<ElementResult, "sentence" | "fix">;
 
 function draft(
   element: InventoryElement,
@@ -181,6 +241,7 @@ function draft(
     state,
     value: null,
     coverage: null,
+    counts: null,
     reason: null,
     blockedBy: [],
     datatypes: [],
@@ -221,12 +282,14 @@ function gate(
  * Item results laid over elements: an item replaces an element's state, value, coverage and reason,
  * unless a gate rule decided the element (an item claiming `measured` for a `not_applicable` element
  * keeps `not_applicable`, and the server logs it). An item for an id not among `elements`, or a
- * second item for an id, is dropped and logged. A stored `stale` is never read: staleness is derived. Sentences are left null; the
- * panel writes them.
+ * second item for an id, is dropped and logged. A stored `stale` is never read: staleness is
+ * derived. A `not_applicable` row speaks of the dataset's datatypes the element does not apply to
+ * (`datatypes`, the dataset's). Sentences and fixes are left null; the panel writes them.
  */
 export function mergeItemResults(
   elements: readonly Draft[],
   items: readonly ItemResult[],
+  datatypes: readonly Datatype[] = [],
 ): ElementResult[] {
   const byId = new Map<string, ItemResult>();
   for (const item of items) {
@@ -242,25 +305,101 @@ export function mergeItemResults(
   }
   return elements.map((e) => {
     const item = byId.get(e.element.id);
-    if (!item) return { ...e, sentence: null };
+    if (!item) return { ...e, sentence: null, fix: null };
     if (e.gate) {
       if (item.state !== e.state) {
         console.warn(
           `[quality] item result says ${item.state} for ${e.element.id}, which is ${e.state} for this dataset: kept ${e.state}`,
         );
       }
-      return { ...e, sentence: null };
+      return { ...e, sentence: null, fix: null };
     }
+    const outside = datatypes.filter((d) => !e.element.applies_to.includes(d));
     return {
       ...e,
       state: item.state,
       value: item.value,
       coverage: item.with !== null && item.of !== null ? { with: item.with, of: item.of } : null,
+      counts: item.counts ?? null,
       reason: item.reason,
       blockedBy: [],
+      datatypes:
+        item.state === "not_applicable" ? (outside.length > 0 ? outside : datatypes) : e.datatypes,
       sentence: null,
+      fix: null,
     };
   });
+}
+
+/** Whether a result leaves an element that depends on it without what it needs. */
+const lacking = (r: Draft | undefined): boolean =>
+  r !== undefined && !(r.state === "measured" && r.value === "present");
+
+/**
+ * The elements a `not_computable` row waits on: its declared prerequisites that are not measured
+ * present (all of them when none is known to be lacking), so the row can name them and link to
+ * them. A row that already names its blockers keeps them.
+ */
+function withBlockers<T extends Draft>(results: readonly T[]): T[] {
+  const lookup = new Map<string, Draft>(results.map((r) => [r.element.id, r]));
+  return results.map((r) => {
+    if (r.state !== "not_computable" || r.blockedBy.length > 0) return r;
+    const pre = r.element.prerequisites.filter((id) => lookup.has(id));
+    const blocking = pre.filter((id) => lacking(lookup.get(id)));
+    return { ...r, blockedBy: blocking.length > 0 ? blocking : pre };
+  });
+}
+
+// ── Fixes ───────────────────────────────────────────────────────────────
+
+/** The applicable units a measured row leaves to fix, or null when it counts none. */
+function missingOf(d: Draft): number | null {
+  if (d.coverage === null) return null;
+  if (d.counts !== null) return d.counts.absent + d.counts.placeholder;
+  return d.value === "present" ? d.coverage.of - d.coverage.with : d.coverage.of;
+}
+
+/** The element's own fix, for a row with something left to fix. */
+function ownFix(d: Draft, mirror: boolean): Fix | null {
+  const { fix: key, fixability } = d.element;
+  if (fixability === "intrinsic") return null;
+  const missing = d.state === "measured" ? missingOf(d) : null;
+  const applies =
+    d.state === "not_computable" || (d.state === "measured" && missing !== null && missing > 0);
+  if (!applies) return null;
+  const sentence =
+    key === null ? null : fillFrom(key, { count: missing === null ? null : String(missing) });
+  // An upstream element is always fixed at the source; on a mirror, so is an author's.
+  if (fixability === "upstream" || (mirror && fixability === "author")) {
+    return {
+      sentence:
+        sentence === null
+          ? qualityCopy("fix.mirror")
+          : qualityCopy("fix.mirror_with", { fix: sentence }),
+      href: null,
+      upstream: true,
+    };
+  }
+  if (key === null || sentence === null) return null;
+  const hrefKey = `${key}.href`;
+  return { sentence, href: COPY_KEYS.has(hrefKey) ? qualityCopy(hrefKey) : null, upstream: false };
+}
+
+/**
+ * A row's fix: its own, or for a `not_computable` row the fix of the first element it waits on
+ * that has one (completing that element is the first step).
+ */
+function fixOf(d: Draft, lookup: ReadonlyMap<string, Draft>, mirror: boolean): Fix | null {
+  // An intrinsic element is never anyone's to fix, whatever it waits on.
+  if (d.gate || d.element.fixability === "intrinsic") return null;
+  if (d.state === "not_computable") {
+    for (const id of d.blockedBy) {
+      const blocker = lookup.get(id);
+      const fix = blocker && !blocker.gate ? ownFix(blocker, mirror) : null;
+      if (fix !== null) return fix;
+    }
+  }
+  return ownFix(d, mirror);
 }
 
 // ── Sentences ───────────────────────────────────────────────────────────
@@ -317,6 +456,8 @@ function finish(
   axis: "signal" | "metadata" | "annotation",
   drafts: readonly Draft[],
   refusal: string | null = null,
+  mirror = false,
+  lookup: ReadonlyMap<string, Draft> = new Map(),
 ): { elements: ElementResult[]; banner: PanelBanner | null } {
   let banner: PanelBanner | null = null;
   if (drafts.length > 0 && !drafts.some((d) => d.state === "measured")) {
@@ -342,13 +483,22 @@ function finish(
       (banner !== null && d.state === banner.state && d.reason === banner.reason)
         ? null
         : stateSentence(inventory, d),
+    fix: axis === "signal" ? null : fixOf(d, lookup, mirror),
   }));
   return { elements, banner };
 }
 
 // ── Preconditions ───────────────────────────────────────────────────────
 
-function precondition(element: InventoryElement, input: QualityInput): ElementResult {
+/** A document the page may show records of: one that says it is not an anonymous deposit. */
+const shows = (document: unknown): boolean => isObject(document) && document.anonymous === false;
+
+function precondition(
+  element: InventoryElement,
+  input: QualityInput,
+  inventory: Inventory,
+): { result: ElementResult; conformance: ConformanceDetail | null } {
+  const plain = (result: ElementResult) => ({ result, conformance: null });
   const line = (
     state: QualityState,
     sentence: string,
@@ -357,19 +507,22 @@ function precondition(element: InventoryElement, input: QualityInput): ElementRe
   ): ElementResult => ({
     ...draft(element, state, { value, reason }),
     sentence,
+    fix: null,
   });
   if (element.id === "precondition.integrity") {
     const i = input.integrity;
     if (i === null) {
-      return line(
-        "unknown",
-        qualityCopy("state.unknown", { reason: qualityCopy("reason.catalog_unavailable") }),
-        null,
-        "catalog_unavailable",
+      return plain(
+        line(
+          "unknown",
+          qualityCopy("state.unknown", { reason: qualityCopy("reason.catalog_unavailable") }),
+          null,
+          "catalog_unavailable",
+        ),
       );
     }
     if (i.dataComplete === 1) {
-      return line("measured", qualityCopy("precondition.integrity.complete"), "present");
+      return plain(line("measured", qualityCopy("precondition.integrity.complete"), "present"));
     }
     if (i.dataComplete === 0) {
       // The catalog stores bytes, not file counts: both stored numbers, formatted the site's way,
@@ -381,18 +534,64 @@ function precondition(element: InventoryElement, input: QualityInput): ElementRe
               total: formatBytes(i.fileSize),
             })
           : null;
-      return { ...draft(element, "measured", { value: "absent" }), sentence };
+      return plain({ ...draft(element, "measured", { value: "absent" }), sentence, fix: null });
     }
-    return line("not_processed", qualityCopy("precondition.integrity.not_audited"));
+    return plain(line("not_processed", qualityCopy("precondition.integrity.not_audited")));
   }
   if (element.id === "precondition.conformance") {
-    const ext = isObject(input.document) ? input.document.extensions : undefined;
-    if (isObject(ext) && Object.hasOwn(ext, "conformance")) {
-      return line("measured", qualityCopy("state_word.measured"));
+    const read = shows(input.document)
+      ? readConformance(input.document)
+      : ({ kind: "none" } as const);
+    if (read.kind === "none") {
+      return plain(line("not_processed", qualityCopy("precondition.conformance.not_stored")));
     }
-    return line("not_processed", qualityCopy("precondition.conformance.not_stored"));
+    if (read.kind === "refused") return plain(line("failed", read.sentence, null, read.word));
+    const c = read.conformance;
+    const { validator } = c.provenance;
+    // The validator's own verdict: passing is the value present, failing absent, each with the
+    // stored counts by severity (a count of the recorded issues, never a score).
+    const d = draft(element, "measured", { value: c.passed ? "present" : "absent" });
+    const sentence = c.passed
+      ? qualityCopy("precondition.conformance.passed", {
+          version: validator.version,
+          warnings: c.counts.warning,
+        })
+      : qualityCopy("precondition.conformance.failed", {
+          version: validator.version,
+          errors: c.counts.error,
+          warnings: c.counts.warning,
+        });
+    const fixKey = element.fix;
+    const fixSentence = c.passed || fixKey === null ? null : fillFrom(fixKey, {});
+    const upstream =
+      element.fixability === "upstream" || (input.mirror && element.fixability === "author");
+    const hrefKey = `${fixKey}.href`;
+    const fix: Fix | null =
+      fixSentence === null || element.fixability === "intrinsic"
+        ? null
+        : upstream
+          ? { sentence: qualityCopy("fix.mirror_with", { fix: fixSentence }), href: null, upstream }
+          : {
+              sentence: fixSentence,
+              href: COPY_KEYS.has(hrefKey) ? qualityCopy(hrefKey) : null,
+              upstream,
+            };
+    return {
+      result: { ...d, sentence, fix },
+      conformance: {
+        issues: c.issues,
+        truncated: c.issues_truncated,
+        provenance: c.provenance,
+        stale: staleNote(c.provenance.dataset_version, input.currentVersion),
+        validatorStale: checkerStale(
+          validator.name,
+          validator.version,
+          inventory.producers[validator.name]?.current_version ?? null,
+        ),
+      },
+    };
   }
-  return line("not_processed", qualityCopy("state.not_processed"));
+  return plain(line("not_processed", qualityCopy("state.not_processed")));
 }
 
 // ── Signal ──────────────────────────────────────────────────────────────
@@ -438,18 +637,62 @@ export function evaluateQuality(
   const drawn = (axis: string) =>
     inventory.elements.filter((e) => e.axis === axis && DRAWN_LEVELS.has(e.level));
 
-  const preconditions = drawn("precondition").map((e) => precondition(e, input));
+  const pre = drawn("precondition").map((e) => precondition(e, input, inventory));
+  const preconditions = pre.map((p) => p.result);
+  const conformance = pre.find((p) => p.conformance !== null)?.conformance ?? null;
 
+  // The metadata record, read only from a document the page may show (the gate withholds the rest).
+  const record = shows(input.document)
+    ? readMetadataQuality(input.document)
+    : ({ kind: "none" } as const);
   const checklist = (axis: "metadata" | "annotation") =>
-    drawn(axis).map((e) => gate(e, datatypes, input) ?? draft(e, "not_processed"));
+    drawn(axis).map(
+      (e) =>
+        gate(e, datatypes, input) ??
+        (axis === "metadata" && record.kind === "refused"
+          ? draft(e, "failed", { reason: record.word })
+          : draft(e, "not_processed")),
+    );
   const metaDrafts = checklist("metadata");
   const annoDrafts = checklist("annotation");
-  const merged = mergeItemResults([...metaDrafts, ...annoDrafts], input.items ?? []);
+  const merged = withBlockers(
+    mergeItemResults(
+      [...metaDrafts, ...annoDrafts],
+      [...(record.kind === "shown" ? record.items : []), ...(input.items ?? [])],
+      datatypes,
+    ),
+  );
   const lookup = new Map<string, ElementResult>(merged.map((e) => [e.element.id, e]));
   const panel = (axis: "metadata" | "annotation"): Panel => {
     const own = merged.filter((e) => e.element.axis === axis);
-    const { elements, banner } = finish(inventory, axis, own);
-    return { axis, elements, banner, stale: null };
+    const mine = axis === "metadata" ? record : ({ kind: "none" } as const);
+    const { elements, banner } = finish(
+      inventory,
+      axis,
+      own,
+      mine.kind === "refused" ? mine.sentence : null,
+      input.mirror,
+      lookup,
+    );
+    const provenance = mine.kind === "shown" ? mine.provenance : null;
+    return {
+      axis,
+      elements,
+      banner,
+      stale:
+        provenance === null ? null : staleNote(provenance.dataset_version, input.currentVersion),
+      checkerStale:
+        provenance === null
+          ? null
+          : checkerStale(
+              provenance.checker.name,
+              provenance.checker.version,
+              inventory.producers[provenance.checker.name]?.current_version ?? null,
+            ),
+      tally: banner === null ? tally(elements) : [],
+      provenance,
+      refused: mine.kind === "refused" ? mine.sentence : null,
+    };
   };
 
   const signalElements = drawn("signal");
@@ -523,6 +766,7 @@ export function evaluateQuality(
   return {
     versionNote,
     preconditions,
+    conformance,
     signal,
     metadata: panel("metadata"),
     annotation: panel("annotation"),
