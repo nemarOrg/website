@@ -3,7 +3,15 @@
  * src/lib/quality/render/shares.ts; website#626). Under `.qa`, beside the Data quality tab's `.dq`
  * rules it reuses (names with their (i), the banner, the footer). Tokens only, both themes through
  * them. One row per item: its name, its bar on the shared scale, its count; on a phone the bar
- * falls under the name. Segments differ by pattern as well as tone, never by hue alone.
+ * falls under the name.
+ *
+ * What tells the segments apart: one ramp of tone, strongest for "in every recording" and falling
+ * through "in some", "absent", "not determined, withheld or failed" and "not applicable" to the
+ * track's own tone for "not processed", in that order in both themes; the "declared as n/a only"
+ * segment is striped, the only pattern. A bar's segments keep one fixed order, the key's. Tone is
+ * not the only carrier: the key names every segment, and each bar's label and the data table give
+ * every count. A segment that holds a dataset is never narrower than its ground-colored stroke
+ * (`MIN_WIDTH` in shares.ts).
  */
 
 .qa-page {
@@ -76,27 +84,32 @@
   background: var(--color-link);
 }
 .qa .qa-seg--some {
-  fill: color-mix(in srgb, var(--color-link) 45%, var(--color-bg));
-  background: color-mix(in srgb, var(--color-link) 45%, var(--color-bg));
+  fill: color-mix(in srgb, var(--color-link) 60%, var(--color-bg));
+  background: color-mix(in srgb, var(--color-link) 60%, var(--color-bg));
 }
 /* Declared as n/a only: vertical stripes (in a bar, the fill is the bar's own pattern). */
 .qa .qa-hatch {
-  fill: var(--color-fg-muted);
+  fill: var(--color-fg-subtle);
 }
 .qa .qa-swatch.qa-seg--placeholder {
-  background: repeating-linear-gradient(90deg, var(--color-fg-muted) 0 2px, var(--color-bg) 2px 4px);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-fg-subtle) 0 2px,
+    var(--color-bg) 2px 4px
+  );
 }
+/* Absent is weaker than held, in both themes: a foreground gray set back toward the ground. */
 .qa .qa-seg--none {
-  fill: var(--color-fg-muted);
-  background: var(--color-fg-muted);
+  fill: color-mix(in srgb, var(--color-fg-subtle) 70%, var(--color-bg));
+  background: color-mix(in srgb, var(--color-fg-subtle) 70%, var(--color-bg));
 }
 .qa .qa-seg--not_applicable {
   fill: var(--color-border);
   background: var(--color-border);
 }
 .qa .qa-seg--other {
-  fill: var(--color-fg-subtle);
-  background: var(--color-fg-subtle);
+  fill: color-mix(in srgb, var(--color-fg-subtle) 40%, var(--color-bg));
+  background: color-mix(in srgb, var(--color-fg-subtle) 40%, var(--color-bg));
 }
 .qa .qa-seg--not_processed {
   fill: var(--q-placeholder-track);
@@ -158,7 +171,7 @@
 .qa .qa-profile h2 {
   font-size: var(--fs-md);
 }
-.qa--failed .qa-count {
+.qa--placeholder .qa-count {
   color: var(--color-fg-subtle);
 }
 @media (max-width: 620px) {

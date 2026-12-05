@@ -4,10 +4,11 @@
  * through Vite, over the answer captured from nemar-cli's real `GET /datasets/quality/metadata`,
  * with the real stylesheets injected.
  *
- * It pins, for an answer and for a failed read, at 390 and 1280 px in light and dark: no
+ * It pins, for an answer, a failed read and an answer with nothing to count yet, at 390 and 1280 px in light and dark: no
  * horizontal page scroll; every bar the same width and left edge (one shared scale); at 1280 px a
  * bar beside its name, at 390 px under it; a count on one line; the data table reachable by
- * keyboard and scrolling inside itself. With `E2E_SHOTS=<dir>` it also saves a screenshot of each.
+ * keyboard and scrolling inside itself; the segments' tones in one order of strength in both themes
+ * ("absent" weaker than "in some recordings", weaker than "in every recording"). With `E2E_SHOTS=<dir>` it also saves a screenshot of each.
  *
  * The page is the dev server's `robots.txt`, a same-origin document that needs no API. Run with
  * `bun run test:e2e e2e/metadata-archive.spec.ts`.
@@ -44,7 +45,8 @@ const MODULES = {
 };
 const OUTCOMES = {
   answer: { kind: "ok", shares: SHARES },
-  failed: { kind: "error", word: "status" },
+  failed: { kind: "error", word: "status", rateLimited: false },
+  empty: { kind: "ok", shares: { ...SHARES, items: {} } },
 } as const;
 
 async function load(page: Page, kase: keyof typeof OUTCOMES, theme: "light" | "dark") {
@@ -105,10 +107,38 @@ for (const width of [390, 1280]) {
           if (width === 1280) expect(r.barTop).toBeLessThan(r.nameBottom);
           else expect(r.barTop).toBeGreaterThanOrEqual(r.nameBottom - 1);
         }
-        if (kase === "failed") {
+        if (kase !== "answer") {
           await expect(page.locator(".qa-seg")).toHaveCount(0);
           await expect(page.locator(".dq-banner")).toHaveCount(1);
+          await expect(page.locator(".qa-coverage")).toHaveCount(0);
         } else {
+          // An item none of whose datasets is checked shows the state's glyph and word, on one line.
+          await expect(page.locator(".qa-count .dq-mark")).toHaveCount(2);
+          // The tones fall in one order of strength (contrast with the ground), in both themes.
+          const strength = await page.evaluate(() => {
+            const ctx = document.createElement("canvas").getContext("2d")!;
+            const luminance = (color: string) => {
+              ctx.clearRect(0, 0, 1, 1);
+              ctx.fillStyle = color;
+              ctx.fillRect(0, 0, 1, 1);
+              const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => {
+                const c = v / 255;
+                return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+              });
+              return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            const ground = luminance(getComputedStyle(document.body).backgroundColor);
+            const contrast = (key: string) => {
+              const swatch = document.querySelector(`.qa-swatch.qa-seg--${key}`)!;
+              const l = luminance(getComputedStyle(swatch).backgroundColor);
+              return (Math.max(l, ground) + 0.05) / (Math.min(l, ground) + 0.05);
+            };
+            return ["all", "some", "none", "other", "not_applicable"].map(contrast);
+          });
+          for (let i = 1; i < strength.length; i++) {
+            expect(strength[i]).toBeLessThan(strength[i - 1]);
+          }
+
           // The data table opens by keyboard and scrolls inside itself, never the page.
           const summary = page.locator(".qv-data > summary");
           await summary.focus();
