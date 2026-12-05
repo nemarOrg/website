@@ -88,6 +88,8 @@ src/
     og/** robots.txt.ts 404.astro
   components/                         all .astro components; scoped <style> per file
     EegViewerNav.astro                subject/task/prev/next markup shared by the viewer dialog and the embed
+    OpenNeuroMirrorCard.astro         the landing page's OpenNeuro mirror status card (nemar-cli#2718): share public within the target, median time to publish, mirrors complete, each with its coverage, and a link to the observability dashboard; not rendered when the route answers 404 or the read failed (a failure shortens the landing cache, lib/landing-cache.ts); unknown is "unknown", never 0
+    admin/HeldImportsSection.astro    the held mirror publication requests on /admin/imports (cause, the server's word behind it, hours held); "not yet available" on a 404, an error line on any other failure
     quality/DatasetQualitySummary.astro   the dataset quality summary in DatasetTabs' Data quality tab (W5), drawn on the server from metadata.json's `extensions.dataQuality` by `quality-views/dataset-summary.ts` (checked whole, or one sentence saying why not; stored text only); the tab exists only when there is something to show, and the embed route never reaches it (test/quality-summary-pages.test.ts)
   lib/                                 typed helpers + clients
     api.ts / api-base.ts              api.nemar.org client (unwraps {dataset:...}); env-aware base
@@ -96,6 +98,7 @@ src/
     data-api.ts / data-base.ts        data.nemar.org client (landing/metadata/manifest/README fetch)
     auth.ts auth-dev.ts auth-proxy.ts orcid-proxy.ts   session types/helpers, dev mock session, backend proxies
     dashboard-api.ts admin-api.ts collaborators-api.ts upload-client.ts   authenticated API clients
+    openneuro-mirror-api.ts           the public `GET /stats/openneuro-mirror` and the admin `GET /admin/imports/held`: hand copy of nemar-cli shared/contract/publish-metrics.ts (drift-tested, test/publish-metrics-contract-drift.test.ts, strict via NEMAR_CLI_PUBLISH_METRICS_CONTRACT), guards, `loadMirrorCard` (shown, absent or failed) and the card's view model, whose shares print as the observability dashboard's `partShare` does
     decision-card.ts                  reads the API review detail's `decision_card` (nemar-cli ADR 0142) and draws it first in the approval panel; decides nothing, never prints its terminal command
     mail-admin-api.ts                 admin Mail client (browser-safe): tickets, queues, away window, reply failure classes, badge count, staff directory
     mail-admin-contract.ts            hand copy of nemar-cli shared/contract/mail-admin.ts (drift-tested, test/mail-admin-contract-drift.test.ts)
@@ -289,6 +292,11 @@ Remember: this is a frontend over established backends. The interesting decision
 - Page-level tests run against the live dev server or a deploy preview via `/browse`.
 - See `.rules/testing.md` for the full policy.
 
+### Data displays follow `.rules/ui-data-display.md`
+- Augment the existing viewer and pages; never build a parallel viewer or chrome.
+- Human display names declared once, human units, honest empty states (same layout, grayed, one banner), coverage beside every aggregate.
+- Run its pre-merge checklist, at 1280 px and 390 px, in both themes.
+
 ### Theme-aware UI is non-negotiable
 - Every visual decision uses tokens from `src/styles/tokens.css`. Light and dark are equal citizens.
 - Theme bootstrap script in `src/layouts/Base.astro` prevents FOUC. Don't move it.
@@ -373,5 +381,8 @@ host helpers, the cache namespace, and the security headers, which are code you 
 
 `.rules/` holds the detailed standards, including the **NO MOCK policy** in
 `.rules/testing.md`.
+Before building anything that shows data (a chart, a quality view, the signal viewer),
+read `.rules/design-language.md` for shapes, tokens and theming,
+and `.rules/ui-data-display.md` for the data-display rules and the pre-merge checklist.
 
 **ADRs stay next to the code they bind** and are not moving to the documentation site.
