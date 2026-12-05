@@ -143,36 +143,45 @@ export function checkerStaleLine(note: CheckerStale): Element {
 
 /** The terms and values of a record's provenance; a term the record leaves null is left out. */
 export function provenanceRows(p: StoredProvenance): Element[] {
+  const term = (name: string): string => siteCopy(`provenance.${name}`);
   const rows: [string, Child[]][] = [
-    ["Checker", [h("code", {}, p.checker.name), ` ${p.checker.version}`]],
+    [term("checker"), [h("code", {}, p.checker.name), ` ${p.checker.version}`]],
   ];
-  if (p.item_set_version !== null) rows.push(["Item set", [p.item_set_version]]);
-  if (p.dataset_version !== null) rows.push(["Dataset version", [p.dataset_version]]);
+  if (p.item_set_version !== null) rows.push([term("item_set"), [p.item_set_version]]);
+  if (p.dataset_version !== null) rows.push([term("dataset_version"), [p.dataset_version]]);
   if (p.source_commit !== null) {
-    rows.push(["Source commit", [h("code", {}, p.source_commit.slice(0, 8))]]);
+    rows.push([term("source_commit"), [h("code", {}, p.source_commit.slice(0, 8))]]);
   }
   if (p.validator !== null) {
-    rows.push(["Validator", [h("code", {}, p.validator.name), ` ${p.validator.version}`]]);
+    rows.push([term("validator"), [h("code", {}, p.validator.name), ` ${p.validator.version}`]]);
   }
-  if (p.bids_schema_version !== null) rows.push(["BIDS schema", [p.bids_schema_version]]);
-  rows.push(["Computed", [h("time", { datetime: p.computed_at }, p.computed_at.slice(0, 10))]]);
-  return rows.flatMap(([term, value]) => [h("dt", {}, term), h("dd", {}, ...value)]);
+  if (p.bids_schema_version !== null) rows.push([term("bids_schema"), [p.bids_schema_version]]);
+  rows.push([
+    term("computed"),
+    [h("time", { datetime: p.computed_at }, p.computed_at.slice(0, 10))],
+  ]);
+  return rows.flatMap(([name, value]) => [h("dt", {}, name), h("dd", {}, ...value)]);
 }
 
-function footer(panel: Panel): Element | null {
-  if (panel.provenance === null) return null;
+/**
+ * "How this was computed": a record's provenance behind a disclosure, with its producer's stale
+ * note when the record came from an older one. Tool names and versions are printed here and, for
+ * now, in the conformance sentence, which prints the validator version; nemarOrg/nemar-cli#2886
+ * is the change that will make this the only place.
+ */
+export function howComputed(provenance: StoredProvenance, stale: CheckerStale | null): Element {
   return h(
     "details",
     { class: "dq-how" },
     h(
       "summary",
       {},
-      panel.checkerStale ? glyph(STALE_GLYPH) : null,
-      panel.checkerStale ? " " : null,
+      stale ? glyph(STALE_GLYPH) : null,
+      stale ? " " : null,
       qualityCopy("footer.how_computed"),
     ),
-    panel.checkerStale ? checkerStaleLine(panel.checkerStale) : null,
-    h("dl", {}, ...provenanceRows(panel.provenance)),
+    stale ? checkerStaleLine(stale) : null,
+    h("dl", {}, ...provenanceRows(provenance)),
   );
 }
 
@@ -210,7 +219,7 @@ export function checklistPanelTree(panel: Panel, ids: Ids): Element {
           r.sentence !== qualityCopy(`state_word.${r.state}`),
       ),
     ),
-    footer(panel),
+    panel.provenance === null ? null : howComputed(panel.provenance, panel.checkerStale),
     // The archive-wide counts are a link away, never a number beside this dataset's result.
     panel.axis === "metadata"
       ? h("p", { class: "dq-panel-foot" }, h("a", { href: ARCHIVE_HREF }, siteCopy("archive.link")))

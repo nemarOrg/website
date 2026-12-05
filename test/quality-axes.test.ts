@@ -555,7 +555,7 @@ describe("preconditions", () => {
     ]);
   });
 
-  it("integrity is never withheld", () => {
+  it("integrity is not withheld for an anonymous deposit", () => {
     const doc = spread();
     doc.anonymous = true;
     expect(integrity({ document: doc }).state).toBe("measured");
@@ -616,6 +616,8 @@ describe("the metadata record (captured from nemar-cli's real route)", () => {
     const task = row(p, "task_description");
     expect([task.value, task.coverage]).toEqual(["placeholder", { with: 6, of: 6 }]);
     expect(task.counts?.present).toBe(0);
+    // All 6 recordings lack it, and the contract's sentence still says "the other 6": pinned as the
+    // contract words it today, until nemarOrg/nemar-cli#2885 changes the copy.
     expect(task.fix).toEqual({
       sentence: "Add TaskDescription or Instructions to the sidecars of the other 6 recordings.",
       href: "https://docs.nemar.org/quality/metadata#task-description",
@@ -720,6 +722,8 @@ describe("the metadata record (captured from nemar-cli's real route)", () => {
       "withheld",
       "Withheld: fewer than 5 participants.",
     ]);
+    // A withheld row carries nothing to count.
+    expect([small.value, small.coverage, small.counts]).toEqual([null, null, null]);
     const unknown = row(page("unknown"), "task_description");
     expect([unknown.state, unknown.reason, unknown.fix]).toEqual(["unknown", "invalid_json", null]);
     const meg = page("meg");
@@ -767,6 +771,32 @@ describe("the metadata record (captured from nemar-cli's real route)", () => {
     expect(p.metadata.refused).toBe(ITEM_SENTENCES.item_rule_broken);
     expect(p.metadata.tally).toEqual([]);
     expect(p.metadata.provenance).toBeNull();
+  });
+
+  it("a refused record of a dataset with no recognized modality keeps the refusal", () => {
+    const input = metadataInputOf("eeg-full", { modalities: [] });
+    (input.document as Loose).extensions.metadataQuality.items[3].with = 7;
+    const p = evaluateQuality(input);
+    // The gate decides the rows; the banner still says a record exists and cannot be shown.
+    expect(p.metadata.elements.every((r) => r.reason === "modality_unknown")).toBe(true);
+    expect(p.metadata.banner).toEqual({
+      state: "failed",
+      reason: "item_rule_broken",
+      sentence: ITEM_SENTENCES.item_rule_broken,
+    });
+    expect(p.metadata.refused).toBe(ITEM_SENTENCES.item_rule_broken);
+    expect(p.metadata.elements.every((r) => r.sentence !== null)).toBe(true);
+    // Without a refusal, the modality banner stands.
+    const plain = evaluateQuality(metadataInputOf("eeg-full", { modalities: [] }));
+    expect(plain.metadata.banner?.reason).toBe("modality_unknown");
+  });
+
+  it("a dataset that is not public: its record's rows are overruled in one log line", () => {
+    const p = evaluateQuality(metadataInputOf("eeg-full", { notPublic: true }));
+    expect(p.metadata.elements.every((r) => r.state === "withheld")).toBe(true);
+    // One line for the render, naming every overruled row, not one line per row.
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[quality\] 13 item results/));
   });
 
   it("an anonymous deposit's records are never read", () => {
@@ -837,6 +867,84 @@ describe("the metadata record (captured from nemar-cli's real route)", () => {
     });
     expect(line(page("meg")).state).toBe("not_processed");
     expect(page("meg").conformance).toBeNull();
+  });
+
+  describe("a dataset that is not public shows nothing derived from a record", () => {
+    const WITHHELD = "Withheld: this dataset is not public.";
+    const lineOf = (p: QualityPage, id: string) =>
+      p.preconditions.find((r) => r.element.id === id) as ElementResult;
+    const refusedDocument = (): Loose => {
+      const doc = metadataInputOf("eeg-partial").document as Loose;
+      doc.extensions.conformance = {};
+      return doc;
+    };
+    const cases: readonly [string, () => QualityInput, RegExp][] = [
+      [
+        "a refused conformance document",
+        () => metadataInputOf("eeg-partial", { document: refusedDocument() }),
+        /cannot show it/,
+      ],
+      ["a valid passing one", () => metadataInputOf("eeg-partial"), /Passes the BIDS validator/],
+      [
+        "a failing one",
+        () => metadataInputOf("mirror", { mirror: false }),
+        /Fails the BIDS validator/,
+      ],
+    ];
+    for (const [name, input, said] of cases) {
+      it(`the conformance line, ${name}: withheld, no refusal, verdict or count`, () => {
+        // The same document on a public dataset says what must not appear.
+        const open = lineOf(evaluateQuality(input()), "precondition.conformance");
+        expect(open.sentence).toMatch(said);
+        const p = evaluateQuality({ ...input(), notPublic: true });
+        const line = lineOf(p, "precondition.conformance");
+        expect([line.state, line.reason, line.value, line.sentence, line.fix]).toEqual([
+          "withheld",
+          "not_public",
+          null,
+          WITHHELD,
+          null,
+        ]);
+        expect(p.conformance).toBeNull();
+        const text = JSON.stringify([p.preconditions, p.conformance]);
+        expect(text).not.toContain(open.sentence as string);
+        expect(text).not.toMatch(/cannot show it|BIDS validator \d|\d+ (errors?|warnings?)/);
+      });
+    }
+
+    it("the integrity line: withheld, never the stored bytes", () => {
+      const p = evaluateQuality(
+        inputOf("spread", {
+          notPublic: true,
+          integrity: { dataComplete: 0, bytesPresent: 1024, fileSize: 4096 },
+        }),
+      );
+      const line = lineOf(p, "precondition.integrity");
+      expect([line.state, line.reason, line.value, line.sentence]).toEqual([
+        "withheld",
+        "not_public",
+        null,
+        WITHHELD,
+      ]);
+      expect(JSON.stringify(p.preconditions)).not.toContain("KB");
+    });
+
+    it("a valid summary and record: no recipe card, count, provenance or stale note", () => {
+      const s = evaluateQuality(inputOf("spread", { notPublic: true, currentVersion: "v9.0.0" }));
+      expect(s.signal).toHaveLength(1);
+      expect([s.signal[0].recipe, s.signal[0].summary, s.signal[0].stale]).toEqual([
+        null,
+        null,
+        null,
+      ]);
+      expect(s.signal[0].unlisted).toEqual([]);
+      expect(s.signal[0].banner?.reason).toBe("not_public");
+      const m = evaluateQuality(
+        metadataInputOf("eeg-full", { notPublic: true, currentVersion: "v9.0.0" }),
+      ).metadata;
+      expect([m.provenance, m.stale, m.checkerStale, m.refused]).toEqual([null, null, null, null]);
+      expect(m.banner?.reason).toBe("not_public");
+    });
   });
 });
 

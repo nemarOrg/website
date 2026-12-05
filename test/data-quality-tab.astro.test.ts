@@ -145,6 +145,15 @@ describe("the Metadata panel and the conformance line, through the component", (
   it("a withheld row names its rule", async () => {
     const html = await renderWorld("small-cell");
     expect(html).toContain("Withheld: fewer than 5 participants.");
+    // The withheld row draws no count: no coverage, no classes, no digit but the rule's own.
+    const row = /<li class="dq-item dq-item--withheld[\s\S]*?<\/li>/.exec(html)?.[0] ?? "";
+    expect(row).toContain('data-element="metadata.participant_age_sex"');
+    expect(row).not.toContain("dq-cov");
+    expect(row).not.toContain("dq-item-classes");
+    const visible = row
+      .replace(/<span class="dq-tip"[\s\S]*?<\/span><\/span><\/span>/g, "")
+      .replace(/<[^>]*>/g, " ");
+    expect(visible.match(/\d+/g)).toEqual(["5"]);
   });
 
   it("a refused record: one banner with the site's sentence, the layout kept", async () => {

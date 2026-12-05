@@ -14,7 +14,8 @@
  *
  * For the Metadata panel (website#626), over the records captured from nemar-cli's real checker and
  * route (a full dataset, a partial one with placeholders, a mirror, a MEG dataset, one with
- * unreadable files), at the same widths and themes: no horizontal scroll, the checklist in two
+ * unreadable files, one with a withheld row, one with an unknown row and one with not computable
+ * rows), at the same widths and themes: no horizontal scroll, the checklist in two
  * columns at 1280 px and one at 390 px, a row's word and coverage each on one line; the conformance
  * issue codes open and close by keyboard; a not computable row links to the row it waits on.
  *
@@ -64,6 +65,13 @@ const METADATA_CASES = {
   },
   "metadata-meg": { doc: "meg", dir: "quality-metadata", modalities: ["MEG"] },
   "metadata-unreadable": { doc: "unreadable", dir: "quality-metadata", modalities: ["EEG"] },
+  "metadata-small-cell": { doc: "small-cell", dir: "quality-metadata", modalities: ["EEG"] },
+  "metadata-unknown": { doc: "unknown", dir: "quality-metadata", modalities: ["EEG"] },
+  "metadata-not-computable": {
+    doc: "not-computable",
+    dir: "quality-metadata",
+    modalities: ["EEG"],
+  },
 } as const satisfies Record<string, Case>;
 const ALL: Record<string, Case> = { ...CASES, ...METADATA_CASES };
 
@@ -184,6 +192,13 @@ test("the conformance issue codes open by keyboard, and a blocker link reaches i
   expect(await codes.allTextContents()).toContain("JSON_KEY_REQUIRED.Name");
   await page.keyboard.press("Enter");
   await expect(codes.first()).toBeHidden();
+  // The validator and its version are under the line's own "How this was computed", not the codes.
+  const how = page.locator(".dq-pre-line > .dq-how");
+  await expect(detail).not.toContainText("@bids/validator");
+  await expect(how.locator("dl")).toBeHidden();
+  await how.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(how.locator("dl")).toContainText("@bids/validator 3.0.2");
   // A not computable row names what it waits on as a link to that row.
   const link = page.locator('.dq-item[data-element="metadata.ethics_statement"] .dq-item-note a');
   await expect(link).toHaveText("README");

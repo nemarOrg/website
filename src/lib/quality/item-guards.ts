@@ -23,6 +23,7 @@
 
 import { type Guard, kit } from "../quality-views/guards";
 import { MAX_SAFE } from "../quality-views/read";
+import { siteCopy } from "./site-copy";
 import type { ItemValue, QualityState } from "./states";
 
 const { all, any, arr, bool, eq, ifThen, int, isNull, not, obj, oneIn, req, sha256, str } = kit;
@@ -336,17 +337,16 @@ export type ItemDocWord =
   | "conformance_invalid"
   | "conformance_rule_broken";
 
-const NOT_SHOWN = "NEMAR recorded this for the dataset, and this page cannot show it:";
-
 /**
- * The sentence of each refusal of these checks. They are the site's own: they describe the page's
- * check, not a state of the data (the states' sentences are nemar-cli's, `copy.ts`).
+ * The sentence of each refusal of these checks, from the site's copy (`site-copy.ts`,
+ * `refusal.<word>`). They are the site's own: they describe the page's check, not a state of the
+ * data (the states' sentences are nemar-cli's, `copy.ts`).
  */
 export const ITEM_SENTENCES: Readonly<Record<ItemDocWord, string>> = {
-  metadata_quality_invalid: `${NOT_SHOWN} the metadata completeness record does not have the form neuroschema gives it, so its rows cannot be read with confidence.`,
-  item_rule_broken: `${NOT_SHOWN} a row of the metadata completeness record does not agree with its own counts.`,
-  conformance_invalid: `${NOT_SHOWN} the BIDS validation summary does not have the form neuroschema gives it.`,
-  conformance_rule_broken: `${NOT_SHOWN} the issues the BIDS validation summary lists do not add up to its counts.`,
+  metadata_quality_invalid: siteCopy("refusal.metadata_quality_invalid"),
+  item_rule_broken: siteCopy("refusal.item_rule_broken"),
+  conformance_invalid: siteCopy("refusal.conformance_invalid"),
+  conformance_rule_broken: siteCopy("refusal.conformance_rule_broken"),
 };
 
 export interface Refused {

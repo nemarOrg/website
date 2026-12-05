@@ -1,6 +1,7 @@
 /**
  * The Data quality tab's own words (website#625): the short phrases its aria labels and number
- * notes are built from, which nemar-cli's quality copy (`copy.ts`, `shared/contract/quality/
+ * notes are built from, the terms of a record's provenance in "How this was computed", and the
+ * sentences of the page's own refusals (website#626), which nemar-cli's quality copy (`copy.ts`, `shared/contract/quality/
  * copy.json`) has no key for. Declared once here so no renderer holds a phrase; each takes its
  * stored values as `{name}` placeholders, filled by the same rules as `qualityCopy` (an unknown key,
  * a missing value or an unused one throws). A phrase nemar-cli's copy gains moves there.
@@ -62,6 +63,21 @@ const SITE_COPY: Readonly<Record<string, string>> = Object.freeze({
   "archive.lede":
     "How many public datasets hold each metadata item NEMAR checks. Counts of datasets, not a score: no dataset is ranked.",
   "archive.link": "Across the archive",
+  "provenance.checker": "Checker",
+  "provenance.item_set": "Item set",
+  "provenance.dataset_version": "Dataset version",
+  "provenance.source_commit": "Source commit",
+  "provenance.validator": "Validator",
+  "provenance.bids_schema": "BIDS schema",
+  "provenance.computed": "Computed",
+  "refusal.metadata_quality_invalid":
+    "NEMAR recorded this for the dataset, and this page cannot show it: the metadata completeness record does not have the form neuroschema gives it, so its rows cannot be read with confidence.",
+  "refusal.item_rule_broken":
+    "NEMAR recorded this for the dataset, and this page cannot show it: a row of the metadata completeness record does not agree with its own counts.",
+  "refusal.conformance_invalid":
+    "NEMAR recorded this for the dataset, and this page cannot show it: the BIDS validation summary does not have the form neuroschema gives it.",
+  "refusal.conformance_rule_broken":
+    "NEMAR recorded this for the dataset, and this page cannot show it: the issues the BIDS validation summary lists do not add up to its counts.",
 });
 
 const PLACEHOLDER = /\{([^{}]*)\}/g;

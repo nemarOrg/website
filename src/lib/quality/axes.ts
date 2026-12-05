@@ -19,8 +19,8 @@
  *   prerequisite that is absent or not computable (`not_computable`), else `unknown`;
  * - Metadata: the rows of `extensions.metadataQuality`, checked by `readMetadataQuality` and laid
  *   over the elements by `mergeItemResults` (website#626); an element the record has no row for is
- *   `not_processed`; a record a guard refuses makes every element `failed` with the site's sentence
- *   in the banner; no record, `not_processed`.
+ *   `not_processed`; a record a guard refuses makes every element a gate rule leaves `failed`, and
+ *   the banner the site's sentence whatever the gate rules say; no record, `not_processed`.
  * - Annotation: `not_processed` until its record exists.
  * - The conformance line: the summary of `extensions.conformance`, checked by `readConformance`.
  *
@@ -170,7 +170,7 @@ export interface Panel {
   readonly tally: readonly TallyEntry[];
   /** The record's provenance, for the "How this was computed" footer; null without a record. */
   readonly provenance: StoredProvenance | null;
-  /** The site's sentence when a guard refused the record, else null. */
+  /** The site's sentence when a guard refused the record, else null; the banner then says it. */
   readonly refused: string | null;
 }
 
@@ -281,7 +281,7 @@ function gate(
 /**
  * Item results laid over elements: an item replaces an element's state, value, coverage and reason,
  * unless a gate rule decided the element (an item claiming `measured` for a `not_applicable` element
- * keeps `not_applicable`, and the server logs it). An item for an id not among `elements`, or a
+ * keeps `not_applicable`, and the server logs every such row in one line per call). An item for an id not among `elements`, or a
  * second item for an id, is dropped and logged. A stored `stale` is never read: staleness is
  * derived. A `not_applicable` row speaks of the dataset's datatypes the element does not apply to
  * (`datatypes`, the dataset's). Sentences and fixes are left null; the panel writes them.
@@ -303,14 +303,14 @@ export function mergeItemResults(
     }
     byId.set(item.id, item);
   }
-  return elements.map((e) => {
+  // A gate decides every row of a withheld dataset at once: said in one line, not one per row.
+  const overruled: string[] = [];
+  const merged = elements.map((e) => {
     const item = byId.get(e.element.id);
     if (!item) return { ...e, sentence: null, fix: null };
     if (e.gate) {
       if (item.state !== e.state) {
-        console.warn(
-          `[quality] item result says ${item.state} for ${e.element.id}, which is ${e.state} for this dataset: kept ${e.state}`,
-        );
+        overruled.push(`${e.element.id} (${item.state}, kept ${e.state})`);
       }
       return { ...e, sentence: null, fix: null };
     }
@@ -329,6 +329,12 @@ export function mergeItemResults(
       fix: null,
     };
   });
+  if (overruled.length > 0) {
+    console.warn(
+      `[quality] ${overruled.length} item results overruled by a gate rule of this dataset: ${overruled.join(", ")}`,
+    );
+  }
+  return merged;
 }
 
 /** Whether a result leaves an element that depends on it without what it needs. */
@@ -450,17 +456,30 @@ function stateSentence(inventory: Inventory, d: Draft): string {
   return fillFrom(`state.${d.state}`, pool(inventory, d)) ?? qualityCopy(`state_word.${d.state}`);
 }
 
-/** One banner for a panel with no measured element, and each element's sentence. */
+/** A record a guard refused: its word and the site's sentence. */
+interface Refusal {
+  readonly word: string;
+  readonly sentence: string;
+}
+
+/**
+ * One banner for a panel with no measured element, and each element's sentence. A refusal passed
+ * here is the banner whatever the rows' states: a gate rule that decides every row (no recognized
+ * modality) does not hide that a record exists and cannot be shown; the rows then say their own.
+ * The caller passes none for a dataset that is not public, whose banner stays the not-public one.
+ */
 function finish(
   inventory: Inventory,
   axis: "signal" | "metadata" | "annotation",
   drafts: readonly Draft[],
-  refusal: string | null = null,
+  refusal: Refusal | null = null,
   mirror = false,
   lookup: ReadonlyMap<string, Draft> = new Map(),
 ): { elements: ElementResult[]; banner: PanelBanner | null } {
   let banner: PanelBanner | null = null;
-  if (drafts.length > 0 && !drafts.some((d) => d.state === "measured")) {
+  if (refusal !== null) {
+    banner = { state: "failed", reason: refusal.word, sentence: refusal.sentence };
+  } else if (drafts.length > 0 && !drafts.some((d) => d.state === "measured")) {
     const counts = new Map<QualityState, number>();
     for (const d of drafts) counts.set(d.state, (counts.get(d.state) ?? 0) + 1);
     const state = [...counts.keys()].sort(
@@ -470,10 +489,8 @@ function finish(
     )[0];
     const first = drafts.find((d) => d.state === state) as Draft;
     const sentence =
-      state === "failed" && refusal !== null
-        ? refusal
-        : (fillFrom(`banner.${axis}.${state}`, pool(inventory, first)) ??
-          stateSentence(inventory, first));
+      fillFrom(`banner.${axis}.${state}`, pool(inventory, first)) ??
+      stateSentence(inventory, first);
     banner = { state, reason: first.reason, sentence };
   }
   const elements = drafts.map((d) => ({
@@ -509,6 +526,12 @@ function precondition(
     sentence,
     fix: null,
   });
+  // A dataset that is not public shows nothing of its catalog row or its records: each line says
+  // what a gated row says, never stored bytes, a refusal, or the validator's verdict and counts.
+  if (input.notPublic) {
+    const d = draft(element, "withheld", { reason: "not_public", gate: true });
+    return plain({ ...d, sentence: stateSentence(inventory, d), fix: null });
+  }
   if (element.id === "precondition.integrity") {
     const i = input.integrity;
     if (i === null) {
@@ -653,6 +676,12 @@ export function evaluateQuality(
           ? draft(e, "failed", { reason: record.word })
           : draft(e, "not_processed")),
     );
+  // A dataset that is not public says only that: a refusal would disclose that a record exists
+  // and is defective, so it is dropped and the not-public banner stands on both panels.
+  const refusalOf = <R extends { readonly kind: string }>(
+    read: R,
+  ): Extract<R, { kind: "refused" }> | null =>
+    read.kind === "refused" && !input.notPublic ? (read as Extract<R, { kind: "refused" }>) : null;
   const metaDrafts = checklist("metadata");
   const annoDrafts = checklist("annotation");
   const merged = withBlockers(
@@ -665,12 +694,13 @@ export function evaluateQuality(
   const lookup = new Map<string, ElementResult>(merged.map((e) => [e.element.id, e]));
   const panel = (axis: "metadata" | "annotation"): Panel => {
     const own = merged.filter((e) => e.element.axis === axis);
-    const mine = axis === "metadata" ? record : ({ kind: "none" } as const);
+    // A record of a dataset that is not public gives the panel no provenance and no stale note.
+    const mine = axis === "metadata" && !input.notPublic ? record : ({ kind: "none" } as const);
     const { elements, banner } = finish(
       inventory,
       axis,
       own,
-      mine.kind === "refused" ? mine.sentence : null,
+      refusalOf(mine),
       input.mirror,
       lookup,
     );
@@ -691,7 +721,7 @@ export function evaluateQuality(
             ),
       tally: banner === null ? tally(elements) : [],
       provenance,
-      refused: mine.kind === "refused" ? mine.sentence : null,
+      refused: refusalOf(mine)?.sentence ?? null,
     };
   };
 
@@ -710,7 +740,10 @@ export function evaluateQuality(
       ? qualityCopy("qualifier.not_supported_part", { datatype: datatypeWords(unsupportedPart) })
       : null;
 
-  const summary = readQualitySummary(input.document, input.datasetId);
+  // A summary of a dataset that is not public is not read: no recipe card, count or provenance.
+  const summary = input.notPublic
+    ? ({ kind: "none" } as const)
+    : readQualitySummary(input.document, input.datasetId);
   let signal: SignalCard[];
   if (summary.kind === "shown") {
     signal = recipeOrder(summary.recipes).map((recipe) => {
@@ -738,12 +771,7 @@ export function evaluateQuality(
           ? draft(e, "failed", { reason: summary.word })
           : draft(e, "not_processed")),
     );
-    const { elements, banner } = finish(
-      inventory,
-      "signal",
-      drafts,
-      summary.kind === "refused" ? summary.sentence : null,
-    );
+    const { elements, banner } = finish(inventory, "signal", drafts, refusalOf(summary));
     signal = [
       {
         recipe: null,

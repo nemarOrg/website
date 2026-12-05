@@ -221,6 +221,15 @@ describe("the Metadata panel (website#626)", () => {
     byClass(panel(root), "dq-item").find((e) => e.attrs["data-element"] === id) as Element;
   const PARTIAL = treeOf("eeg-partial");
   const MIRROR = treeOf("mirror");
+  /** An inventory whose checker and validator are newer than the ones the fixtures record. */
+  const NEWER = {
+    ...INVENTORY,
+    producers: {
+      ...INVENTORY.producers,
+      "nemar-metadata": { kind: "checker", current_version: "1.1.0" },
+      "@bids/validator": { kind: "validator", current_version: "3.1.0" },
+    },
+  };
 
   it("lists every metadata element in inventory order, each row an anchor", () => {
     const rows = byClass(panel(PARTIAL), "dq-item");
@@ -330,6 +339,129 @@ describe("the Metadata panel (website#626)", () => {
     const head = byClass(panel(stale), "dq-panel-head")[0];
     expect(textOf(head)).toContain("Computed on dataset 1.0.0; the current version is 1.2.0.");
     expect(byClass(byClass(panel(PARTIAL), "dq-panel-head")[0], "dq-stale")).toEqual([]);
+    // An older checker than the inventory's: the footer's summary takes the stale glyph, and the
+    // footer says which version computed the record. The header says nothing of it.
+    const older = panel(tree(evaluateQuality(metadataInputOf("eeg-full"), NEWER)));
+    const how = byClass(older, "dq-how")[0];
+    const summary = how.children.find((c) => typeof c !== "string" && c.tag === "summary");
+    expect(textOf(summary as Element)).toBe("↻ How this was computed");
+    expect(byClass(how, "dq-stale").map(textOf)).toEqual([
+      "↻Computed by nemar-metadata 1.0.0; the current checker is 1.1.0.",
+    ]);
+    expect(byClass(byClass(older, "dq-panel-head")[0], "dq-stale")).toEqual([]);
+    // The inventory's own version: no stale line and no glyph.
+    const current = byClass(panel(PARTIAL), "dq-how")[0];
+    expect(byClass(current, "dq-stale")).toEqual([]);
+    expect(textOf(current)).not.toContain("↻");
+  });
+
+  it("marks a stale conformance summary on its line, and an older validator in its footer", () => {
+    const line = (root: Element) =>
+      byClass(root, "dq-pre-line").find(
+        (e) => e.attrs["data-element"] === "precondition.conformance",
+      ) as Element;
+    const stale = line(
+      tree(evaluateQuality(metadataInputOf("mirror", { currentVersion: "v1.2.0" }), NEWER)),
+    );
+    const own = stale.children.filter(
+      (c): c is Element => typeof c !== "string" && (c.attrs.class ?? "") === "dq-stale",
+    );
+    expect(own.map(textOf)).toEqual(["↻Computed on dataset 1.0.0; the current version is 1.2.0."]);
+    const how = byClass(stale, "dq-how")[0];
+    expect(byClass(how, "dq-stale").map(textOf)).toEqual([
+      "↻Computed by @bids/validator 3.0.2; the current checker is 3.1.0.",
+    ]);
+    expect(byClass(line(MIRROR), "dq-stale")).toEqual([]);
+  });
+
+  it("a withheld row draws no count, whatever its result carries", () => {
+    const small = rowOf(treeOf("small-cell"), "metadata.participant_age_sex");
+    expect(textOf(byClass(small, "dq-item-note")[0])).toBe("Withheld: fewer than 5 participants.");
+    // A result that carries counts all the same (the guard refuses one in a record): none drawn.
+    const counted = tree(
+      evaluateQuality(
+        metadataInputOf("eeg-full", {
+          items: [
+            {
+              id: "annotation.c0_events",
+              state: "withheld",
+              value: null,
+              with: 3,
+              of: 4,
+              reason: "small_cell",
+              counts: { present: 3, placeholder: 0, absent: 1, unknown: 2 },
+            },
+          ],
+        }),
+      ),
+    );
+    const events = [...walk(counted)].find(
+      (e) => e.attrs["data-element"] === "annotation.c0_events",
+    ) as Element;
+    for (const withheld of [small, events]) {
+      expect(byClass(withheld, "dq-cov")).toEqual([]);
+      expect(byClass(withheld, "dq-item-classes")).toEqual([]);
+      // No digit but the rule's own ("fewer than 5 participants"), outside the (i).
+      expect(visibleText(withheld).match(/\d+/g)).toEqual(["5"]);
+    }
+  });
+
+  it("a refused record of a dataset with no recognized modality still says it is refused", () => {
+    const input = metadataInputOf("eeg-full", { modalities: [] });
+    (
+      input.document as { extensions: { metadataQuality: { stale?: boolean } } }
+    ).extensions.metadataQuality.stale = true;
+    const refused = panel(tree(evaluateQuality(input)));
+    const banners = byClass(refused, "dq-banner");
+    expect(banners).toHaveLength(1);
+    expect(banners[0].attrs["data-state"]).toBe("failed");
+    expect(textOf(banners[0])).toContain("this page cannot show it");
+    // The rows keep their own state, said once under the list.
+    expect(byClass(refused, "dq-item--unknown")).toHaveLength(13);
+    expect(
+      textOf(byClass(refused, "dq-notes")[0]).split("Could not be determined").length - 1,
+    ).toBe(1);
+  });
+
+  it("a refused record of a dataset that is not public: only the not-public banner", () => {
+    const refusedInput = (notPublic: boolean) => {
+      const input = metadataInputOf("eeg-full", { notPublic });
+      (
+        input.document as { extensions: { metadataQuality: { stale?: boolean } } }
+      ).extensions.metadataQuality.stale = true;
+      return input;
+    };
+    // The same record on a public dataset is refused: its sentence is what must not appear.
+    const sentence = evaluateQuality(refusedInput(false)).metadata.refused as string;
+    expect(sentence).toContain("this page cannot show it");
+    const page = evaluateQuality(refusedInput(true));
+    expect(page.metadata.banner?.state).toBe("withheld");
+    expect(page.metadata.banner?.reason).toBe("not_public");
+    expect(page.metadata.refused).toBeNull();
+    expect(JSON.stringify(page.metadata)).not.toContain(sentence);
+    const drawn = panel(tree(page));
+    expect(byClass(drawn, "dq-banner")).toHaveLength(1);
+    expect(byClass(drawn, "dq-banner")[0].attrs["data-state"]).toBe("withheld");
+    expect(textOf(drawn)).not.toContain(sentence);
+    expect(textOf(drawn)).not.toContain("cannot show it");
+  });
+
+  it("a malformed summary of a dataset that is not public: only the not-public banner", () => {
+    // The same summary on a public dataset is refused: its sentence is what must not appear.
+    const open = evaluateQuality(inputOf("spread", { datasetId: "nm000001" })).signal[0];
+    expect(open.banner?.state).toBe("failed");
+    const sentence = open.banner?.sentence as string;
+    expect(sentence).toMatch(/^The quality summary NEMAR published/);
+    const page = evaluateQuality(inputOf("spread", { datasetId: "nm000001", notPublic: true }));
+    expect(page.signal).toHaveLength(1);
+    expect(page.signal[0].banner?.state).toBe("withheld");
+    expect(page.signal[0].banner?.reason).toBe("not_public");
+    expect(JSON.stringify(page.signal)).not.toContain(sentence);
+    const drawn = signalCard(tree(page));
+    expect(byClass(drawn, "dq-banner")).toHaveLength(1);
+    expect(byClass(drawn, "dq-banner")[0].attrs["data-state"]).toBe("withheld");
+    expect(textOf(drawn)).not.toContain(sentence);
+    expect(textOf(tree(page))).not.toContain("The quality summary NEMAR published");
   });
 
   it("a refused record keeps every row under one banner with the site's sentence", () => {
@@ -352,15 +484,22 @@ describe("the Metadata panel (website#626)", () => {
     const detail = byClass(line, "dq-pre-detail")[0];
     expect(detail.tag).toBe("details");
     const codes = [...walk(detail)].filter((e) => e.tag === "code").map(textOf);
-    expect(codes).toEqual(
-      expect.arrayContaining(["FILENAME_MISMATCH", "JSON_KEY_REQUIRED.Name", "@bids/validator"]),
-    );
+    expect(codes).toEqual(expect.arrayContaining(["FILENAME_MISMATCH", "JSON_KEY_REQUIRED.Name"]));
     expect(textOf(detail)).toContain("Issue codes (4)");
+    // The validator, its version and the schema are under "How this was computed", not the codes.
+    expect(textOf(detail)).not.toMatch(/@bids\/validator|3\.0\.2|1\.2\.1|nemar-conformance/);
+    const how = byClass(line, "dq-how")[0];
+    expect(how.tag).toBe("details");
+    expect(textOf(how)).toContain("How this was computed");
+    for (const part of ["@bids/validator", "3.0.2", "1.2.1", "nemar-conformance", "2026-11-29"]) {
+      expect(textOf(how)).toContain(part);
+    }
     // Codes and counts only: no path of the dataset.
     expect(textOf(detail)).not.toMatch(/sub-\d/);
     const none = byClass(treeOf("meg"), "dq-pre-line").find(
       (e) => e.attrs["data-element"] === "precondition.conformance",
     ) as Element;
     expect(byClass(none, "dq-pre-detail")).toEqual([]);
+    expect(byClass(none, "dq-how")).toEqual([]);
   });
 });
