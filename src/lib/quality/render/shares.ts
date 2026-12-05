@@ -6,11 +6,18 @@
  * divided by the public datasets, drawn and never printed: every number on the page is a stored
  * count. No dataset is named and none is ranked.
  *
- * Without an answer the same rows are drawn with flat placeholder tracks and no number, under one
- * sentence saying the counts could not be loaded.
+ * A segment that holds a dataset is drawn at least `MIN_WIDTH` wide, so one dataset among hundreds
+ * is still seen; the widths are a drawing only, and the exact counts are in each bar's label and in
+ * the data table.
+ *
+ * Without an answer, and with an answer that has nothing to count yet (no public dataset, none of
+ * them checked, or none of these items in it), the same rows are drawn with flat placeholder tracks
+ * and no number, under one banner (`.rules/ui-data-display.md` rule 9). A single item with no count
+ * (the answer lacks it, or none of its datasets is checked) shows the state's glyph and word in
+ * place of a count, the same word in its row and in the table.
  */
 
-import { dataTableToggle, textTable } from "../../quality-views/render/figure";
+import { dataTableToggle } from "../../quality-views/render/figure";
 import { type Child, type Element, h } from "../../quality-views/tree";
 import { qualityCopy } from "../copy";
 import type { Inventory, InventoryElement } from "../inventory";
@@ -23,9 +30,10 @@ import {
   type MetadataShares,
 } from "../shares-contract";
 import { siteCopy } from "../site-copy";
+import { STATE_LOOK } from "../states";
 import { type Ids, idMaker } from "./ids";
 import { nameWithTip } from "./info-tip";
-import { banner } from "./state-mark";
+import { banner, glyph } from "./state-mark";
 
 /** The segments a bar draws, in order, each with the buckets it sums and its look. */
 export const SEGMENTS: readonly {
@@ -54,8 +62,47 @@ export function bucketWord(bucket: MetadataArchiveBucket): string {
 
 const W = 100;
 const H = 8;
+/** The least width a segment that holds a dataset is drawn at (of `W`): wider than its own stroke. */
+export const MIN_WIDTH = 1.5;
 
-/** One element's bar: its segments side by side on the shared scale; widths are drawn, not printed. */
+/**
+ * The drawn widths of a bar's segments, from their counts: each its share of `W`, except that a
+ * share above zero and under `MIN_WIDTH` is drawn at `MIN_WIDTH`, taken from the wider segments in
+ * proportion, so the widths still add up to the same whole. A count of zero has no width.
+ */
+export function segmentWidths(counts: readonly number[], total: number): number[] {
+  const raw = counts.map((count) => (count / total) * W);
+  const whole = raw.reduce((a, b) => a + b, 0);
+  const floored = new Set<number>();
+  for (;;) {
+    const free = whole - MIN_WIDTH * floored.size;
+    const wide = raw.reduce((a, w, i) => (floored.has(i) ? a : a + w), 0);
+    const widths = raw.map((w, i) =>
+      floored.has(i) ? MIN_WIDTH : wide > 0 ? (w * free) / wide : 0,
+    );
+    const thin = widths.findIndex((w, i) => !floored.has(i) && w > 0 && w < MIN_WIDTH);
+    if (thin === -1) return widths;
+    floored.add(thin);
+  }
+}
+
+/** The state of an item with no count to show, and its mark: the contract's glyph and word. */
+const NO_COUNT_STATE = "not_processed";
+const noCountWord = (): string => qualityCopy(`state_word.${NO_COUNT_STATE}`);
+function noCountMark(): Element {
+  const look = STATE_LOOK[NO_COUNT_STATE];
+  return h(
+    "span",
+    { class: `dq-mark ${look.cls}` },
+    glyph(look.glyph),
+    h("span", { class: "dq-word" }, noCountWord()),
+  );
+}
+
+/**
+ * One element's bar: its segments side by side on the shared scale; widths are drawn, not printed.
+ * Without an item it is the flat placeholder track.
+ */
 function bar(
   item: MetadataArchiveItem | null,
   total: number,
@@ -76,9 +123,13 @@ function bar(
     h("rect", { class: "qa-track", x: "0", y: "0", width: String(W), height: String(H) }),
   ];
   if (item !== null && total > 0) {
+    const widths = segmentWidths(
+      SEGMENTS.map((segment) => sum(item, segment.buckets)),
+      total,
+    );
     let x = 0;
-    for (const segment of SEGMENTS) {
-      const width = (sum(item, segment.buckets) / total) * W;
+    for (const [i, segment] of SEGMENTS.entries()) {
+      const width = widths[i];
       if (width > 0) {
         rects.push(
           h("rect", {
@@ -128,23 +179,38 @@ function key(): Element {
         "li",
         {},
         h("span", { class: `qa-swatch qa-seg--${segment.key}` }),
-        siteCopy(`archive.key.${segment.key}`),
+        // One bucket: its own word, the same as in the table and the bar's label.
+        segment.buckets.length === 1
+          ? bucketWord(segment.buckets[0])
+          : siteCopy(`archive.key.${segment.key}`),
       ),
     ),
   );
 }
 
+/** The data table: every bucket's stored count, or the state's mark for an item with no counts. */
 function itemsTable(elements: readonly InventoryElement[], shares: MetadataShares): Element {
-  return textTable(
-    siteCopy("archive.table_caption", { total: shares.datasets_public }),
-    [siteCopy("archive.column_item"), ...METADATA_ARCHIVE_BUCKETS.map(bucketWord)],
-    elements.map((e) => {
-      const item = shares.items[e.id];
-      return [
-        e.display_name,
-        ...METADATA_ARCHIVE_BUCKETS.map((b) => (item ? integer(item[b]) : "")),
-      ];
-    }),
+  const header = [siteCopy("archive.column_item"), ...METADATA_ARCHIVE_BUCKETS.map(bucketWord)];
+  return h(
+    "table",
+    { class: "qv-table" },
+    h("caption", {}, siteCopy("archive.table_caption", { total: shares.datasets_public })),
+    h("thead", {}, h("tr", {}, ...header.map((name) => h("th", { scope: "col" }, name)))),
+    h(
+      "tbody",
+      {},
+      ...elements.map((e) => {
+        const item = shares.items[e.id];
+        return h(
+          "tr",
+          {},
+          h("td", {}, e.display_name),
+          ...(item
+            ? METADATA_ARCHIVE_BUCKETS.map((b) => h("td", {}, integer(item[b])))
+            : [h("td", { colspan: String(METADATA_ARCHIVE_BUCKETS.length) }, noCountMark())]),
+        );
+      }),
+    ),
   );
 }
 
@@ -216,59 +282,88 @@ function versions(shares: MetadataShares): Element {
   );
 }
 
+/** Whether none of an item's datasets is checked: a zero count would say "absent", so none is shown. */
+const unchecked = (item: MetadataArchiveItem, total: number): boolean =>
+  item.not_processed === total;
+
 function rows(
   elements: readonly InventoryElement[],
   shares: MetadataShares | null,
   ids: Ids,
 ): Element {
+  const total = shares?.datasets_public ?? 0;
   return h(
     "ul",
     { class: "qa-rows" },
     ...elements.map((e) => {
       const item = shares ? (shares.items[e.id] ?? null) : null;
-      const total = shares?.datasets_public ?? 0;
+      const label = item
+        ? barLabel(e, item, total)
+        : shares
+          ? siteCopy("archive.state_label", { name: e.display_name, word: noCountWord() })
+          : siteCopy("archive.no_counts", { name: e.display_name });
+      const count: Child = !shares
+        ? siteCopy("archive.no_count")
+        : item && !unchecked(item, total)
+          ? siteCopy("archive.of_datasets", { count: item.all, total })
+          : noCountMark();
       return h(
         "li",
         { class: "qa-row", "data-element": e.id },
         nameWithTip(e, ids),
-        bar(
-          item,
-          total,
-          item ? barLabel(e, item, total) : siteCopy("archive.no_counts", { name: e.display_name }),
-          ids.next("hatch"),
-        ),
-        h(
-          "span",
-          { class: "qa-count dq-num" },
-          item
-            ? siteCopy("archive.of_datasets", { count: item.all, total })
-            : siteCopy("archive.no_count"),
-        ),
+        bar(item, total, label, ids.next("hatch")),
+        h("span", { class: "qa-count dq-num" }, count),
       );
     }),
   );
 }
 
 /**
+ * The sentence of an answer with nothing to count yet, or null when it has counts to draw: no
+ * public dataset, none of these items in the answer, or no dataset checked for any of them.
+ */
+function nothingYet(elements: readonly InventoryElement[], shares: MetadataShares): string | null {
+  const total = shares.datasets_public;
+  if (total === 0) return siteCopy("archive.empty.no_datasets");
+  const items = elements.flatMap((e) => (shares.items[e.id] ? [shares.items[e.id]] : []));
+  if (items.length === 0) return siteCopy("archive.empty.no_items");
+  if (items.every((item) => unchecked(item, total))) {
+    return siteCopy("archive.empty.not_checked", { total });
+  }
+  return null;
+}
+
+/** The placeholder state: one banner over the same rows, grayed, with no number. */
+function placeholder(
+  prefix: string,
+  state: "failed" | typeof NO_COUNT_STATE,
+  sentence: string,
+  elements: readonly InventoryElement[],
+  ids: Ids,
+): Element {
+  return h(
+    "div",
+    { class: "dq qa qa--placeholder", id: prefix, "data-state": state },
+    banner({ state, reason: null, sentence }),
+    rows(elements, null, ids),
+  );
+}
+
+/**
  * The archive page's body: the coverage line, the bars with their key, the data table, the legacy
- * profile and the version spreads; or, without an answer, one sentence and the grayed rows.
+ * profile and the version spreads; or, without an answer or with nothing to count yet, one banner
+ * and the grayed rows.
  */
 export function sharesTree(outcome: SharesOutcome, inventory: Inventory, prefix: string): Element {
   const ids = idMaker(prefix);
   const elements = inventory.elements.filter((e) => e.axis === "metadata");
   if (outcome.kind === "error") {
-    return h(
-      "div",
-      { class: "dq qa qa--failed", id: prefix },
-      banner({
-        state: "failed",
-        reason: null,
-        sentence: siteCopy(`archive.failed.${outcome.word}`),
-      }),
-      rows(elements, null, ids),
-    );
+    const sentence = siteCopy(`archive.failed.${outcome.word}`);
+    return placeholder(prefix, "failed", sentence, elements, ids);
   }
   const { shares } = outcome;
+  const empty = nothingYet(elements, shares);
+  if (empty !== null) return placeholder(prefix, NO_COUNT_STATE, empty, elements, ids);
   return h(
     "div",
     { class: "dq qa", id: prefix },
