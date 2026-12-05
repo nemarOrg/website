@@ -88,6 +88,8 @@ src/
     og/** robots.txt.ts 404.astro
   components/                         all .astro components; scoped <style> per file
     EegViewerNav.astro                subject/task/prev/next markup shared by the viewer dialog and the embed
+    OpenNeuroMirrorCard.astro         the landing page's OpenNeuro mirror status card (nemar-cli#2718): share public within the target, median time to publish, mirrors complete, each with its coverage, and a link to the observability dashboard; not rendered when the route answers 404 or the read failed (a failure shortens the landing cache, lib/landing-cache.ts); unknown is "unknown", never 0
+    admin/HeldImportsSection.astro    the held mirror publication requests on /admin/imports (cause, the server's word behind it, hours held); "not yet available" on a 404, an error line on any other failure
     quality/DataQualityTab.astro      the dataset page's Data quality tab in DatasetTabs (website#625, nemar-cli ADR 0146): always rendered, every element the quality inventory declares for the dataset's modalities in its state, drawn on the server from `evaluateQuality` by `quality/render/tab.ts` (Signal cards from `extensions.dataQuality`, Metadata and Annotation panels, precondition lines; a panel without data grayed in its full layout with one banner); the only client code is the (i) tips' Escape key; the embed route never reaches it (test/quality-summary-pages.test.ts)
   lib/                                 typed helpers + clients
     api.ts / api-base.ts              api.nemar.org client (unwraps {dataset:...}); env-aware base
@@ -96,6 +98,7 @@ src/
     data-api.ts / data-base.ts        data.nemar.org client (landing/metadata/manifest/README fetch)
     auth.ts auth-dev.ts auth-proxy.ts orcid-proxy.ts   session types/helpers, dev mock session, backend proxies
     dashboard-api.ts admin-api.ts collaborators-api.ts upload-client.ts   authenticated API clients
+    openneuro-mirror-api.ts           the public `GET /stats/openneuro-mirror` and the admin `GET /admin/imports/held`: hand copy of nemar-cli shared/contract/publish-metrics.ts (drift-tested, test/publish-metrics-contract-drift.test.ts, strict via NEMAR_CLI_PUBLISH_METRICS_CONTRACT), guards, `loadMirrorCard` (shown, absent or failed) and the card's view model, whose shares print as the observability dashboard's `partShare` does
     decision-card.ts                  reads the API review detail's `decision_card` (nemar-cli ADR 0142) and draws it first in the approval panel; decides nothing, never prints its terminal command
     mail-admin-api.ts                 admin Mail client (browser-safe): tickets, queues, away window, reply failure classes, badge count, staff directory
     mail-admin-contract.ts            hand copy of nemar-cli shared/contract/mail-admin.ts (drift-tested, test/mail-admin-contract-drift.test.ts)

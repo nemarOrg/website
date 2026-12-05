@@ -169,6 +169,10 @@ jobs:
       # (the quality inventory and its copy, nemar-cli ADR 0146; website#625): the copies in
       # src/lib/quality/vocabulary/ must carry the digests it lists. Strict, red until nemar-cli
       # epic #2524 reaches `dev`.
+      # test/publish-metrics-contract-drift.test.ts is a SEVENTEENTH, against
+      # shared/contract/publish-metrics.ts (the OpenNeuro mirror status card's public statistics and
+      # the admin held-import list; nemar-cli#2718). Same `dev` pairing and strict: red until
+      # nemarOrg/nemar-cli epic #2713 reaches dev; nemar-cli dev merges first, website staging second.
       - uses: actions/checkout@v4
         with:
           repository: nemarOrg/nemar-cli
@@ -199,6 +203,7 @@ jobs:
             /shared/contract/oidc-authorize.ts
             /shared/contract/private-site.ts
             /shared/contract/publication-review-copy.ts
+            /shared/contract/publish-metrics.ts
             /shared/contract/quality/
             /shared/contract/quality-route.ts
             /shared/oidc.ts
@@ -223,6 +228,8 @@ jobs:
           NEMAR_CLI_MAIL_LINKS: nemar-cli-contract/backend/src/services/mail-links.ts
           NEMAR_CLI_OIDC_AUTHORIZE_CONTRACT: nemar-cli-contract/shared/contract/oidc-authorize.ts
           NEMAR_CLI_PRIVATE_SITE_CONTRACT: nemar-cli-contract/shared/contract/private-site.ts
+          # Red until nemarOrg/nemar-cli epic #2713 reaches dev; nemar-cli dev merges first, website staging second.
+          NEMAR_CLI_PUBLISH_METRICS_CONTRACT: nemar-cli-contract/shared/contract/publish-metrics.ts
           NEMAR_CLI_QUALITY_CONTRACT: nemar-cli-contract/shared/contract/quality/SHA256SUMS.json
           NEMAR_CLI_QUALITY_ROUTE: nemar-cli-contract/shared/contract/quality-route.ts
           NEMAR_CLI_QUALITY_VIEWS: nemar-cli-contract/shared/contract/neuroschema/views/SHA256SUMS.json

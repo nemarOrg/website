@@ -5,8 +5,9 @@
  *   NEMAR_CLI_DIR=<checkout of nemar-cli's Epic D branch> \
  *     bun scripts/capture-compute-fixtures.mjs
  *
- * Captured from nemar-cli commit 3a869903 (Phase D1, #2071, squash on
- * `feature/issue-2021-epic-compute-users`). The checkout needs
+ * Captured from nemar-cli commit 3780344d (nemarOrg/nemar-cli#2685 on dev,
+ * the ORCID sign-in gap; first captured at 3a869903, Phase D1, #2071). The only
+ * change between the two is `orcid_not_proven`'s `missing`. The checkout needs
  * `bun install` at its root and in `backend/`. Nothing is stood in for: the
  * script imports the real `userRoutes` behind the real `authMiddleware`
  * (backend/test/helpers/compute-app.ts), the real `authWebRoutes`, a real
@@ -49,7 +50,7 @@ const { authWebRoutes } = await import(join(root, "backend/src/routes/auth-web.t
 const { Hono } = await import(join(root, "backend/node_modules/hono/dist/index.js"));
 const { COMPUTE_TERMS_VERSION } = await import(join(root, "shared/contract/compute-terms.ts"));
 
-const COMMIT = "3a869903";
+const COMMIT = "3780344d";
 const FIXED_REQUESTED_AT = "2026-11-05 12:00:00";
 const USER_KEY = "capture-user-key-0123456789abcdef0123456789abcdef";
 const USER_EMAIL = "requester@example.org";
