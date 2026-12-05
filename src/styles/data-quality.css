@@ -83,21 +83,16 @@
   color: var(--color-fg);
   font-weight: var(--fw-medium);
 }
-/* The conformance line's issue codes and provenance open under the line, at its full width. */
+/* The conformance line's issue codes and its "How this was computed" open under the line, each at
+   its full width. */
 .dq .dq-pre-detail {
   flex-basis: 100%;
 }
 .dq .dq-pre-detail > :where(ul, dl, p) {
   margin: var(--space-1) 0 0;
 }
-.dq .dq-pre-how {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 2px var(--space-3);
-}
-.dq .dq-pre-how dd {
-  margin: 0;
-  min-inline-size: 0;
+.dq .dq-pre-line > .dq-how {
+  flex-basis: 100%;
 }
 
 /* ── Panels and tiles ────────────────────────────────────────────────── */

@@ -1,7 +1,7 @@
 /**
  * The Data quality tab as one element tree (website#625; nemar-cli ADR 0146): its heading with the
  * state legend in an (i), the precondition lines (the conformance line with its issue codes behind
- * a disclosure), the Signal card or cards (full width), and the Metadata and Annotation panels side
+ * a disclosure and its own "How this was computed"), the Signal card or cards (full width), and the Metadata and Annotation panels side
  * by side (one column on phones). Drawn on the server
  * (`DataQualityTab.astro` prints `toHtml` of it); the only client code is the (i)'s Escape key.
  */
@@ -11,7 +11,7 @@ import type { ConformanceDetail, ElementResult, QualityPage } from "../axes";
 import { qualityCopy } from "../copy";
 import { siteCopy } from "../site-copy";
 import { ITEM_VALUES, QUALITY_STATES, STALE_GLYPH, STATE_LOOK, VALUE_LOOK } from "../states";
-import { checkerStaleLine, checklistPanelTree, fixLine, provenanceRows } from "./checklist-panel";
+import { checklistPanelTree, fixLine, howComputed } from "./checklist-panel";
 import { type Ids, idMaker } from "./ids";
 import { nameWithTip, tip } from "./info-tip";
 import { signalCardTree } from "./signal-card";
@@ -30,7 +30,8 @@ function preGlyph(r: ElementResult): Element {
 
 /**
  * What the conformance line holds beyond its sentence: the issue codes with their stored counts
- * (codes only, never a path or a message), the codes left out, and how the summary was computed.
+ * (codes only, never a path or a message) and the codes left out. How the summary was computed
+ * (the validator, its version, the schema) is the line's own "How this was computed" beside it.
  */
 function conformanceDetail(c: ConformanceDetail): Element {
   return h(
@@ -55,8 +56,6 @@ function conformanceDetail(c: ConformanceDetail): Element {
     c.truncated > 0
       ? h("p", { class: "dq-more" }, siteCopy("note.not_listed", { count: c.truncated }))
       : null,
-    c.validatorStale ? checkerStaleLine(c.validatorStale) : null,
-    h("dl", { class: "dq-pre-how" }, ...provenanceRows(c.provenance)),
   );
 }
 
@@ -112,6 +111,7 @@ export function dataQualityTree(page: QualityPage, prefix: string): Element {
                   page.conformance.stale ? staleMark(page.conformance.stale) : null,
                   r.fix ? fixLine(r.fix) : null,
                   conformanceDetail(page.conformance),
+                  howComputed(page.conformance.provenance, page.conformance.validatorStale),
                 ]
               : []),
           ),
