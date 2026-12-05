@@ -80,3 +80,7 @@ export function metadataInputOf(
     ...over,
   };
 }
+
+/** The archive-wide tally captured from nemar-cli's real `GET /datasets/quality/metadata`. */
+export const capturedArchive = (): Captured & { readonly cache_control: string | null } =>
+  JSON.parse(fs.readFileSync(repoPath(`${METADATA_DIR}/archive.json`), "utf8"));
