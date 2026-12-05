@@ -281,7 +281,7 @@ function gate(
 /**
  * Item results laid over elements: an item replaces an element's state, value, coverage and reason,
  * unless a gate rule decided the element (an item claiming `measured` for a `not_applicable` element
- * keeps `not_applicable`, and the server logs it). An item for an id not among `elements`, or a
+ * keeps `not_applicable`, and the server logs every such row in one line per call). An item for an id not among `elements`, or a
  * second item for an id, is dropped and logged. A stored `stale` is never read: staleness is
  * derived. A `not_applicable` row speaks of the dataset's datatypes the element does not apply to
  * (`datatypes`, the dataset's). Sentences and fixes are left null; the panel writes them.
@@ -303,14 +303,14 @@ export function mergeItemResults(
     }
     byId.set(item.id, item);
   }
-  return elements.map((e) => {
+  // A gate decides every row of a withheld dataset at once: said in one line, not one per row.
+  const overruled: string[] = [];
+  const merged = elements.map((e) => {
     const item = byId.get(e.element.id);
     if (!item) return { ...e, sentence: null, fix: null };
     if (e.gate) {
       if (item.state !== e.state) {
-        console.warn(
-          `[quality] item result says ${item.state} for ${e.element.id}, which is ${e.state} for this dataset: kept ${e.state}`,
-        );
+        overruled.push(`${e.element.id} (${item.state}, kept ${e.state})`);
       }
       return { ...e, sentence: null, fix: null };
     }
@@ -329,6 +329,12 @@ export function mergeItemResults(
       fix: null,
     };
   });
+  if (overruled.length > 0) {
+    console.warn(
+      `[quality] ${overruled.length} item results overruled by a gate rule of this dataset: ${overruled.join(", ")}`,
+    );
+  }
+  return merged;
 }
 
 /** Whether a result leaves an element that depends on it without what it needs. */
