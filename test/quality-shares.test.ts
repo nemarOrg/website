@@ -11,7 +11,7 @@ import { UpstreamError } from "../src/lib/api-cache";
 import { type Element, textOf, toHtml, walk } from "../src/lib/quality-views/tree";
 import { INVENTORY } from "../src/lib/quality/inventory";
 import { SEGMENTS, bucketWord, sharesTree } from "../src/lib/quality/render/shares";
-import { sharesFailure, sharesValid } from "../src/lib/quality/shares-api";
+import { readLoggedIt, sharesFailure, sharesValid } from "../src/lib/quality/shares-api";
 import {
   LEGACY_PROFILE_ID,
   METADATA_ARCHIVE_BUCKETS,
@@ -126,6 +126,17 @@ describe("sharesFailure", () => {
     ).toBe("shape");
     expect(sharesFailure(new TypeError("fetch failed"))).toBe("network");
     expect(sharesFailure(new DOMException("timed out", "TimeoutError"))).toBe("network");
+  });
+
+  it("leaves the log line to the cached read where that one writes it: one line per failure", () => {
+    expect(readLoggedIt(new UpstreamError("503", 503))).toBe(true);
+    expect(readLoggedIt(new UpstreamError("429", 429))).toBe(true);
+    expect(
+      readLoggedIt(new Error("the archive tally's answer does not have the form this page reads")),
+    ).toBe(true);
+    expect(readLoggedIt(new UpstreamError("404", 404))).toBe(false);
+    expect(readLoggedIt(new TypeError("fetch failed"))).toBe(false);
+    expect(readLoggedIt(new DOMException("timed out", "TimeoutError"))).toBe(false);
   });
 });
 

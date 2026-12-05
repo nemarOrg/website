@@ -101,9 +101,18 @@ export function sharesFailure(err: unknown): SharesErrorWord {
   return "network";
 }
 
+/**
+ * Whether the cached read has already logged this failure (`fetchBody` in `api-cache.ts`: a 429 or
+ * 5xx answer, and a 2xx body it refused), so a failed render logs one line, never two.
+ */
+export function readLoggedIt(err: unknown): boolean {
+  if (err instanceof UpstreamError) return err.status === 429 || err.status >= 500;
+  return sharesFailure(err) === "shape";
+}
+
 const TIMEOUT_MS = 5000;
 
-/** The tally, or the word for why there is none. Never throws. */
+/** The tally, or the word for why there is none. Never throws, and logs one line at most. */
 export async function getMetadataShares(
   init: { signal?: AbortSignal } = {},
 ): Promise<SharesOutcome> {
@@ -118,7 +127,9 @@ export async function getMetadataShares(
     return { kind: "ok", shares };
   } catch (err) {
     const word = sharesFailure(err);
-    console.error(`[quality-archive] the tally could not be read: ${word}`);
+    if (!readLoggedIt(err)) {
+      console.error(`[quality-archive] the tally could not be read: ${word}`);
+    }
     return { kind: "error", word };
   }
 }
