@@ -1,7 +1,8 @@
 /**
  * The dataset-version stale qualifier (nemar-cli ADR 0146 decision 12: `stale` is derived on read
  * from provenance, never stored). A summary computed on an older dataset version than the current
- * one gets a note; checker-version staleness comes with phase 2b.
+ * one gets a note, and so does a record written by an older checker than the inventory's current
+ * one (`checkerStale`; the Signal cards' recipes take theirs with phase 2b).
  */
 
 export interface StaleNote {
@@ -39,4 +40,30 @@ export function staleNote(recorded: string | null, current: string | null): Stal
   const b = SEMVER.exec(now);
   if (a && b) return compareSemver(a, b) < 0 ? { recorded: then, current: now } : null;
   return { recorded: then, current: now };
+}
+
+/** A record written by another version of its producer than the inventory's current one. */
+export interface CheckerStale {
+  /** The producer's id (a checker or a validator), which only a "How this was computed" footer prints. */
+  readonly name: string;
+  readonly recorded: string;
+  readonly current: string;
+}
+
+/**
+ * The note for a record written by version `recorded` of producer `name` when the inventory's
+ * current version is `current`, or null for none: no declared current version, or equal versions,
+ * give none; two semantic versions give a note only when the recorded one is older; any other
+ * difference gives a note.
+ */
+export function checkerStale(
+  name: string,
+  recorded: string,
+  current: string | null,
+): CheckerStale | null {
+  if (current === null || recorded === current) return null;
+  const a = SEMVER.exec(recorded);
+  const b = SEMVER.exec(current);
+  if (a && b && compareSemver(a, b) >= 0) return null;
+  return { name, recorded, current };
 }

@@ -9,7 +9,13 @@ import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, it } from "vitest";
 import DataQualityTab from "../src/components/quality/DataQualityTab.astro";
 import { type QualityInput, evaluateQuality } from "../src/lib/quality/axes";
-import { documentOf, inputOf } from "./quality-tab-fixtures";
+import {
+  type Loose,
+  type MetadataWorld,
+  documentOf,
+  inputOf,
+  metadataInputOf,
+} from "./quality-tab-fixtures";
 
 const container = await AstroContainer.create();
 async function render(name: string, over: Partial<QualityInput> = {}): Promise<string> {
@@ -95,5 +101,69 @@ describe("the Data quality tab", () => {
     expect(html).toContain(sentence);
     // The catalog stores bytes: never sizes in the copy's sentence about file counts.
     expect(html).not.toMatch(/\d+ B of \d+ B data files/);
+  });
+});
+
+describe("the Metadata panel and the conformance line, through the component", () => {
+  const renderWorld = async (name: MetadataWorld, over: Partial<QualityInput> = {}) =>
+    container.renderToString(DataQualityTab, {
+      props: { page: evaluateQuality(metadataInputOf(name, over)), idPrefix: "t" },
+    });
+
+  it("a full dataset: every row present or not processed, a tally, a passing validation", async () => {
+    const html = await renderWorld("eeg-full");
+    expect(banners(html)).toEqual(["not_processed", "not_processed"]);
+    expect(html).toContain("11 present · 2 not processed");
+    expect(html).toContain("Passes the BIDS validator 3.0.2 with 0 warnings.");
+    expect(html).toContain("6 of 6 recordings");
+    expect(html).not.toContain("dq-fix");
+  });
+
+  it("a partial dataset: placeholders apart from present, with their fixes", async () => {
+    const html = await renderWorld("eeg-partial");
+    expect(html).toContain("2 present · 8 declared as n/a · 1 absent · 2 not processed");
+    expect(html).toContain("Add EthicsApprovals to dataset_description.json.");
+    expect(html).toContain('href="https://docs.nemar.org/quality/metadata#ethics-approval"');
+  });
+
+  it("a mirror: fixes read upstream, and the failing validation lists its codes", async () => {
+    const html = await renderWorld("mirror");
+    expect(html).toContain("fix upstream (mirror): Add a README to the dataset root.");
+    expect(html).not.toContain("docs.nemar.org/quality/metadata");
+    expect(html).toContain("Fails the BIDS validator 3.0.2: 2 errors, 2 warnings.");
+    expect(html).toContain("<code>FILENAME_MISMATCH</code>");
+    expect(html).toContain('href="#t-metadata-readme"');
+  });
+
+  it("a MEG dataset: rows that do not apply say why", async () => {
+    const html = await renderWorld("meg");
+    expect(html).toContain("8 present · 3 not applicable · 2 not processed");
+    expect(html).toContain("Not applicable: MEG recordings have no electrical reference field.");
+    expect(html).toContain("The BIDS validator&#39;s issue summary is not stored");
+  });
+
+  it("a withheld row names its rule", async () => {
+    const html = await renderWorld("small-cell");
+    expect(html).toContain("Withheld: fewer than 5 participants.");
+    // The withheld row draws no count: no coverage, no classes, no digit but the rule's own.
+    const row = /<li class="dq-item dq-item--withheld[\s\S]*?<\/li>/.exec(html)?.[0] ?? "";
+    expect(row).toContain('data-element="metadata.participant_age_sex"');
+    expect(row).not.toContain("dq-cov");
+    expect(row).not.toContain("dq-item-classes");
+    const visible = row
+      .replace(/<span class="dq-tip"[\s\S]*?<\/span><\/span><\/span>/g, "")
+      .replace(/<[^>]*>/g, " ");
+    expect(visible.match(/\d+/g)).toEqual(["5"]);
+  });
+
+  it("a refused record: one banner with the site's sentence, the layout kept", async () => {
+    const input = metadataInputOf("eeg-full");
+    (input.document as Loose).extensions.metadataQuality.items[0].value = null;
+    const html = await container.renderToString(DataQualityTab, {
+      props: { page: evaluateQuality(input), idPrefix: "t" },
+    });
+    expect(banners(html)).toContain("failed");
+    expect(html).toContain("does not have the form neuroschema gives it");
+    expect(count(html, /data-element="metadata\./g)).toBe(13);
   });
 });

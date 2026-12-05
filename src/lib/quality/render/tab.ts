@@ -1,18 +1,21 @@
 /**
  * The Data quality tab as one element tree (website#625; nemar-cli ADR 0146): its heading with the
- * state legend in an (i), the precondition lines, the Signal card or cards (full width), and the
- * Metadata and Annotation panels side by side (one column on phones). Drawn on the server
+ * state legend in an (i), the precondition lines (the conformance line with its issue codes behind
+ * a disclosure and its own "How this was computed"), the Signal card or cards (full width), and the Metadata and Annotation panels side
+ * by side (one column on phones). Drawn on the server
  * (`DataQualityTab.astro` prints `toHtml` of it); the only client code is the (i)'s Escape key.
  */
 
 import { type Element, h } from "../../quality-views/tree";
-import type { ElementResult, QualityPage } from "../axes";
+import type { ConformanceDetail, ElementResult, QualityPage } from "../axes";
 import { qualityCopy } from "../copy";
+import { siteCopy } from "../site-copy";
 import { ITEM_VALUES, QUALITY_STATES, STALE_GLYPH, STATE_LOOK, VALUE_LOOK } from "../states";
-import { checklistPanelTree } from "./checklist-panel";
+import { checklistPanelTree, fixLine, howComputed } from "./checklist-panel";
 import { type Ids, idMaker } from "./ids";
 import { nameWithTip, tip } from "./info-tip";
 import { signalCardTree } from "./signal-card";
+import { staleMark } from "./state-mark";
 
 /** A precondition line's glyph: its value's when measured, else its state's; its sentence says it. */
 function preGlyph(r: ElementResult): Element {
@@ -22,6 +25,37 @@ function preGlyph(r: ElementResult): Element {
     "span",
     { class: `dq-mark ${look.cls}` },
     h("span", { class: "dq-glyph", "aria-hidden": "true" }, look.glyph),
+  );
+}
+
+/**
+ * What the conformance line holds beyond its sentence: the issue codes with their stored counts
+ * (codes only, never a path or a message) and the codes left out. How the summary was computed
+ * (the validator, its version, the schema) is the line's own "How this was computed" beside it.
+ */
+function conformanceDetail(c: ConformanceDetail): Element {
+  return h(
+    "details",
+    { class: "dq-breakdown dq-pre-detail" },
+    h("summary", {}, siteCopy("conformance.issue_codes", { count: c.issues.length })),
+    c.issues.length > 0
+      ? h(
+          "ul",
+          { class: "dq-issues" },
+          ...c.issues.map((issue) =>
+            h(
+              "li",
+              {},
+              h("code", {}, issue.sub_code ? `${issue.code}.${issue.sub_code}` : issue.code),
+              ` ${siteCopy(`conformance.${issue.severity}`)} `,
+              h("b", { class: "dq-num" }, String(issue.count)),
+            ),
+          ),
+        )
+      : null,
+    c.truncated > 0
+      ? h("p", { class: "dq-more" }, siteCopy("note.not_listed", { count: c.truncated }))
+      : null,
   );
 }
 
@@ -72,6 +106,14 @@ export function dataQualityTree(page: QualityPage, prefix: string): Element {
               : r.value !== null
                 ? h("span", { class: "dq-pre-sentence" }, qualityCopy(`value.${r.value}`))
                 : null,
+            ...(r.element.id === "precondition.conformance" && page.conformance
+              ? [
+                  page.conformance.stale ? staleMark(page.conformance.stale) : null,
+                  r.fix ? fixLine(r.fix) : null,
+                  conformanceDetail(page.conformance),
+                  howComputed(page.conformance.provenance, page.conformance.validatorStale),
+                ]
+              : []),
           ),
         ),
       ),

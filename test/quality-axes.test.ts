@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ElementResult,
   type ItemResult,
+  type QualityInput,
   type QualityPage,
   SITE_REASONS,
   datatypesOf,
@@ -22,10 +23,20 @@ import {
   INVENTORY,
   type InventoryElement,
 } from "../src/lib/quality/inventory";
+import { ITEM_SENTENCES } from "../src/lib/quality/item-guards";
 import { ITEM_VALUES, QUALITY_STATES } from "../src/lib/quality/states";
-import { staleNote } from "../src/lib/quality/version";
+import { checkerStale, staleNote } from "../src/lib/quality/version";
 import { nodeFs, repoPath } from "./node";
-import { type Loose, documentOf, idOf, inputOf } from "./quality-tab-fixtures";
+import {
+  type Loose,
+  METADATA_WORLDS,
+  type MetadataWorld,
+  documentOf,
+  idOf,
+  inputOf,
+  metadataDocumentOf,
+  metadataInputOf,
+} from "./quality-tab-fixtures";
 
 const MODALITY: Readonly<Record<Datatype, string>> = {
   eeg: "EEG",
@@ -544,7 +555,7 @@ describe("preconditions", () => {
     ]);
   });
 
-  it("integrity is never withheld", () => {
+  it("integrity is not withheld for an anonymous deposit", () => {
     const doc = spread();
     doc.anonymous = true;
     expect(integrity({ document: doc }).state).toBe("measured");
@@ -555,9 +566,385 @@ describe("preconditions", () => {
     expect(conformance(spread()).sentence).toBe(
       "The BIDS validator's issue summary is not stored for this version yet.",
     );
+    // A record the guard refuses is failed with the site's sentence, never shown as measured.
     const doc = spread();
     doc.extensions.conformance = {};
-    expect(conformance(doc).state).toBe("measured");
+    expect(conformance(doc).state).toBe("failed");
+    expect(conformance(doc).sentence).toBe(ITEM_SENTENCES.conformance_invalid);
+  });
+});
+
+describe("the metadata record (captured from nemar-cli's real route)", () => {
+  const page = (name: MetadataWorld, over: Partial<QualityInput> = {}) =>
+    evaluateQuality(metadataInputOf(name, over));
+  const row = (p: QualityPage, id: string) =>
+    p.metadata.elements.find((r) => r.element.id === `metadata.${id}`) as ElementResult;
+
+  it.each(METADATA_WORLDS)(
+    "%s: every stored row is the element's state, value and coverage",
+    (name) => {
+      const p = page(name);
+      const items = metadataDocumentOf(name).extensions.metadataQuality.items as ItemResult[];
+      expect(p.metadata.elements.map((r) => r.element.id)).toEqual(
+        INVENTORY.elements.filter((e) => e.axis === "metadata").map((e) => e.id),
+      );
+      for (const item of items) {
+        const r = row(p, item.id.slice("metadata.".length));
+        expect([r.state, r.value], item.id).toEqual([item.state, item.value]);
+        expect(r.coverage, item.id).toEqual(
+          item.with === null || item.of === null ? null : { with: item.with, of: item.of },
+        );
+        expect(r.counts, item.id).toEqual(item.counts ?? null);
+      }
+      expect(p.metadata.refused).toBeNull();
+      expect(p.metadata.provenance?.checker.name).toBe("nemar-metadata");
+    },
+  );
+
+  it("a full dataset: no banner, no fix, a tally of states", () => {
+    const p = page("eeg-full");
+    expect(p.metadata.banner).toBeNull();
+    expect(p.metadata.elements.every((r) => r.fix === null)).toBe(true);
+    expect(p.metadata.tally).toEqual([
+      { word: "present", count: 11 },
+      { word: "not processed", count: 2 },
+    ]);
+  });
+
+  it("a placeholder is its own value, never counted as present, and carries the fix", () => {
+    const p = page("eeg-partial");
+    const task = row(p, "task_description");
+    expect([task.value, task.coverage]).toEqual(["placeholder", { with: 6, of: 6 }]);
+    expect(task.counts?.present).toBe(0);
+    // All 6 recordings lack it, and the contract's sentence still says "the other 6": pinned as the
+    // contract words it today, until nemarOrg/nemar-cli#2885 changes the copy.
+    expect(task.fix).toEqual({
+      sentence: "Add TaskDescription or Instructions to the sidecars of the other 6 recordings.",
+      href: "https://docs.nemar.org/quality/metadata#task-description",
+      upstream: false,
+    });
+    expect(p.metadata.tally).toEqual([
+      { word: "present", count: 2 },
+      { word: "declared as n/a", count: 8 },
+      { word: "absent", count: 1 },
+      { word: "not processed", count: 2 },
+    ]);
+    // Present rows and intrinsic elements carry no fix.
+    expect(row(p, "readme").fix).toBeNull();
+    expect(row(p, "labels_1020").fix).toBeNull();
+  });
+
+  it("a mirror: an author's fix reads upstream, with no link; off a mirror it is the author's", () => {
+    const mirror = row(page("mirror"), "readme").fix;
+    expect(mirror).toEqual({
+      sentence: "fix upstream (mirror): Add a README to the dataset root.",
+      href: null,
+      upstream: true,
+    });
+    expect(row(page("not-computable"), "readme").fix).toEqual({
+      sentence: "Add a README to the dataset root.",
+      href: "https://docs.nemar.org/quality/metadata#readme",
+      upstream: false,
+    });
+    for (const r of page("mirror").metadata.elements) {
+      if (r.fix !== null) expect(r.fix.sentence, r.element.id).not.toMatch(/\byou\b/i);
+      if (r.element.fixability === "intrinsic") expect(r.fix).toBeNull();
+    }
+  });
+
+  it("a curator's element is not wrapped on a mirror, and an upstream one always reads upstream", () => {
+    const inventory = {
+      ...INVENTORY,
+      elements: INVENTORY.elements.map((e) =>
+        e.id === "metadata.readme"
+          ? { ...e, fixability: "curator" as const }
+          : e.id === "metadata.ethics_approval_field"
+            ? { ...e, fixability: "upstream" as const }
+            : e,
+      ),
+    };
+    for (const mirror of [true, false]) {
+      const p = evaluateQuality(metadataInputOf("not-computable", { mirror }), inventory);
+      expect(row(p, "readme").fix?.upstream).toBe(false);
+      expect(row(p, "readme").fix?.sentence).toBe("Add a README to the dataset root.");
+      expect(row(p, "ethics_approval_field").fix).toEqual({
+        sentence: "fix upstream (mirror): Add EthicsApprovals to dataset_description.json.",
+        href: null,
+        upstream: true,
+      });
+    }
+  });
+
+  it("not computable names the elements it waits on, and takes the first one's fix", () => {
+    const p = page("not-computable");
+    const ethics = row(p, "ethics_statement");
+    expect(ethics.state).toBe("not_computable");
+    expect(ethics.blockedBy).toEqual(["metadata.readme"]);
+    expect(ethics.sentence).toBe("Not computable: README is absent.");
+    expect(ethics.fix).toEqual(row(p, "readme").fix);
+    const labels = row(p, "labels_1020");
+    expect(labels.blockedBy).toEqual(["metadata.channel_types"]);
+    // An intrinsic element carries no fix, even its blocker's: the link leads to that row's.
+    expect(labels.fix).toBeNull();
+  });
+
+  it("a blocker on another axis is resolved too", () => {
+    const items: ItemResult[] = [
+      {
+        id: "annotation.c2_hed_declared",
+        state: "not_computable",
+        value: null,
+        with: null,
+        of: null,
+        reason: "prerequisite_absent",
+      },
+      {
+        id: "annotation.c0_events",
+        state: "measured",
+        value: "absent",
+        with: 6,
+        of: 6,
+        reason: null,
+      },
+    ];
+    const p = page("eeg-full", { items });
+    const hed = p.annotation.elements.find(
+      (r) => r.element.id === "annotation.c2_hed_declared",
+    ) as ElementResult;
+    expect(hed.blockedBy).toEqual(["annotation.c0_events"]);
+    expect(hed.sentence).toContain("Events present");
+    expect(hed.fix?.sentence).toBe("Add events files to the other 6 task recordings.");
+  });
+
+  it("withheld names its rule; unknown keeps its reason word; MEG rows keep not applicable", () => {
+    const small = row(page("small-cell"), "participant_age_sex");
+    expect([small.state, small.sentence]).toEqual([
+      "withheld",
+      "Withheld: fewer than 5 participants.",
+    ]);
+    // A withheld row carries nothing to count.
+    expect([small.value, small.coverage, small.counts]).toEqual([null, null, null]);
+    const unknown = row(page("unknown"), "task_description");
+    expect([unknown.state, unknown.reason, unknown.fix]).toEqual(["unknown", "invalid_json", null]);
+    const meg = page("meg");
+    const reference = row(meg, "electrical_reference");
+    expect(reference.state).toBe("not_applicable");
+    expect(reference.sentence).toBe(
+      "Not applicable: MEG recordings have no electrical reference field.",
+    );
+    expect(meg.metadata.tally).toEqual([
+      { word: "present", count: 8 },
+      { word: "not applicable", count: 3 },
+      { word: "not processed", count: 2 },
+    ]);
+  });
+
+  it("a partly unknown row counts its classes apart and has nothing to fix", () => {
+    const r = row(page("unreadable"), "task_description");
+    expect(r.coverage).toEqual({ with: 4, of: 6 });
+    expect(r.counts).toEqual({ present: 4, placeholder: 0, absent: 0, unknown: 2 });
+    expect(r.fix).toBeNull();
+  });
+
+  it("a row the record lacks is not processed; an id the inventory lacks is dropped", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const input = metadataInputOf("eeg-full");
+    const items = (input.document as Loose).extensions.metadataQuality.items;
+    items[0].id = "metadata.not_declared";
+    const p = evaluateQuality(input);
+    expect(row(p, "readme").state).toBe("not_processed");
+    expect(p.metadata.elements).toHaveLength(13);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("metadata.not_declared"));
+    warn.mockRestore();
+  });
+
+  it("a refused record: every element failed, the site's sentence in the banner, no tally", () => {
+    const input = metadataInputOf("eeg-full");
+    (input.document as Loose).extensions.metadataQuality.items[3].with = 7;
+    const p = evaluateQuality(input);
+    expect(p.metadata.elements.every((r) => r.state === "failed")).toBe(true);
+    expect(p.metadata.banner).toEqual({
+      state: "failed",
+      reason: "item_rule_broken",
+      sentence: ITEM_SENTENCES.item_rule_broken,
+    });
+    expect(p.metadata.refused).toBe(ITEM_SENTENCES.item_rule_broken);
+    expect(p.metadata.tally).toEqual([]);
+    expect(p.metadata.provenance).toBeNull();
+  });
+
+  it("a refused record of a dataset with no recognized modality keeps the refusal", () => {
+    const input = metadataInputOf("eeg-full", { modalities: [] });
+    (input.document as Loose).extensions.metadataQuality.items[3].with = 7;
+    const p = evaluateQuality(input);
+    // The gate decides the rows; the banner still says a record exists and cannot be shown.
+    expect(p.metadata.elements.every((r) => r.reason === "modality_unknown")).toBe(true);
+    expect(p.metadata.banner).toEqual({
+      state: "failed",
+      reason: "item_rule_broken",
+      sentence: ITEM_SENTENCES.item_rule_broken,
+    });
+    expect(p.metadata.refused).toBe(ITEM_SENTENCES.item_rule_broken);
+    expect(p.metadata.elements.every((r) => r.sentence !== null)).toBe(true);
+    // Without a refusal, the modality banner stands.
+    const plain = evaluateQuality(metadataInputOf("eeg-full", { modalities: [] }));
+    expect(plain.metadata.banner?.reason).toBe("modality_unknown");
+  });
+
+  it("a dataset that is not public: its record's rows are overruled in one log line", () => {
+    const p = evaluateQuality(metadataInputOf("eeg-full", { notPublic: true }));
+    expect(p.metadata.elements.every((r) => r.state === "withheld")).toBe(true);
+    // One line for the render, naming every overruled row, not one line per row.
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[quality\] 13 item results/));
+  });
+
+  it("an anonymous deposit's records are never read", () => {
+    const input = metadataInputOf("mirror");
+    (input.document as Loose).anonymous = true;
+    const p = evaluateQuality(input);
+    expect(p.metadata.elements.every((r) => r.state === "withheld")).toBe(true);
+    expect(p.metadata.provenance).toBeNull();
+    expect(p.conformance).toBeNull();
+  });
+
+  it("stale: an older dataset version, and an older checker than the inventory's", () => {
+    expect(page("eeg-full").metadata.stale).toBeNull();
+    expect(page("eeg-full").metadata.checkerStale).toBeNull();
+    expect(page("eeg-full", { currentVersion: "v1.2.0" }).metadata.stale).toEqual({
+      recorded: "1.0.0",
+      current: "1.2.0",
+    });
+    const newer = {
+      ...INVENTORY,
+      producers: {
+        ...INVENTORY.producers,
+        "nemar-metadata": { kind: "checker", current_version: "1.1.0" },
+        "@bids/validator": { kind: "validator", current_version: "3.1.0" },
+      },
+    };
+    const p = evaluateQuality(metadataInputOf("eeg-full"), newer);
+    expect(p.metadata.checkerStale).toEqual({
+      name: "nemar-metadata",
+      recorded: "1.0.0",
+      current: "1.1.0",
+    });
+    expect(p.conformance?.validatorStale).toEqual({
+      name: "@bids/validator",
+      recorded: "3.0.2",
+      current: "3.1.0",
+    });
+    expect(checkerStale("x", "1.1.0", "1.0.0")).toBeNull();
+    expect(checkerStale("x", "1.0.0", null)).toBeNull();
+    expect(checkerStale("x", "2024a", "2024b")).not.toBeNull();
+  });
+
+  it("the conformance line: passing, failing with its fix, on a mirror upstream", () => {
+    const line = (p: QualityPage) =>
+      p.preconditions.find((r) => r.element.id === "precondition.conformance") as ElementResult;
+    const pass = page("eeg-partial");
+    expect([line(pass).state, line(pass).value, line(pass).sentence, line(pass).fix]).toEqual([
+      "measured",
+      "present",
+      "Passes the BIDS validator 3.0.2 with 4 warnings.",
+      null,
+    ]);
+    expect(pass.conformance?.issues).toHaveLength(3);
+    const fail = page("mirror", { mirror: false });
+    expect([line(fail).value, line(fail).sentence]).toEqual([
+      "absent",
+      "Fails the BIDS validator 3.0.2: 2 errors, 2 warnings.",
+    ]);
+    expect(line(fail).fix).toEqual({
+      sentence: "Fix the errors the BIDS validator reports.",
+      href: "https://docs.nemar.org/quality/conformance",
+      upstream: false,
+    });
+    expect(line(page("mirror")).fix).toEqual({
+      sentence: "fix upstream (mirror): Fix the errors the BIDS validator reports.",
+      href: null,
+      upstream: true,
+    });
+    expect(line(page("meg")).state).toBe("not_processed");
+    expect(page("meg").conformance).toBeNull();
+  });
+
+  describe("a dataset that is not public shows nothing derived from a record", () => {
+    const WITHHELD = "Withheld: this dataset is not public.";
+    const lineOf = (p: QualityPage, id: string) =>
+      p.preconditions.find((r) => r.element.id === id) as ElementResult;
+    const refusedDocument = (): Loose => {
+      const doc = metadataInputOf("eeg-partial").document as Loose;
+      doc.extensions.conformance = {};
+      return doc;
+    };
+    const cases: readonly [string, () => QualityInput, RegExp][] = [
+      [
+        "a refused conformance document",
+        () => metadataInputOf("eeg-partial", { document: refusedDocument() }),
+        /cannot show it/,
+      ],
+      ["a valid passing one", () => metadataInputOf("eeg-partial"), /Passes the BIDS validator/],
+      [
+        "a failing one",
+        () => metadataInputOf("mirror", { mirror: false }),
+        /Fails the BIDS validator/,
+      ],
+    ];
+    for (const [name, input, said] of cases) {
+      it(`the conformance line, ${name}: withheld, no refusal, verdict or count`, () => {
+        // The same document on a public dataset says what must not appear.
+        const open = lineOf(evaluateQuality(input()), "precondition.conformance");
+        expect(open.sentence).toMatch(said);
+        const p = evaluateQuality({ ...input(), notPublic: true });
+        const line = lineOf(p, "precondition.conformance");
+        expect([line.state, line.reason, line.value, line.sentence, line.fix]).toEqual([
+          "withheld",
+          "not_public",
+          null,
+          WITHHELD,
+          null,
+        ]);
+        expect(p.conformance).toBeNull();
+        const text = JSON.stringify([p.preconditions, p.conformance]);
+        expect(text).not.toContain(open.sentence as string);
+        expect(text).not.toMatch(/cannot show it|BIDS validator \d|\d+ (errors?|warnings?)/);
+      });
+    }
+
+    it("the integrity line: withheld, never the stored bytes", () => {
+      const p = evaluateQuality(
+        inputOf("spread", {
+          notPublic: true,
+          integrity: { dataComplete: 0, bytesPresent: 1024, fileSize: 4096 },
+        }),
+      );
+      const line = lineOf(p, "precondition.integrity");
+      expect([line.state, line.reason, line.value, line.sentence]).toEqual([
+        "withheld",
+        "not_public",
+        null,
+        WITHHELD,
+      ]);
+      expect(JSON.stringify(p.preconditions)).not.toContain("KB");
+    });
+
+    it("a valid summary and record: no recipe card, count, provenance or stale note", () => {
+      const s = evaluateQuality(inputOf("spread", { notPublic: true, currentVersion: "v9.0.0" }));
+      expect(s.signal).toHaveLength(1);
+      expect([s.signal[0].recipe, s.signal[0].summary, s.signal[0].stale]).toEqual([
+        null,
+        null,
+        null,
+      ]);
+      expect(s.signal[0].unlisted).toEqual([]);
+      expect(s.signal[0].banner?.reason).toBe("not_public");
+      const m = evaluateQuality(
+        metadataInputOf("eeg-full", { notPublic: true, currentVersion: "v9.0.0" }),
+      ).metadata;
+      expect([m.provenance, m.stale, m.checkerStale, m.refused]).toEqual([null, null, null, null]);
+      expect(m.banner?.reason).toBe("not_public");
+    });
   });
 });
 
