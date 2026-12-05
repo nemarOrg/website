@@ -7,7 +7,7 @@
  */
 
 import { apiBase } from "../api-base";
-import { UpstreamError, cachedJson } from "../api-cache";
+import { UpstreamError, cachedJson, isRateLimited } from "../api-cache";
 import { type Guard, kit } from "../quality-views/guards";
 import { MAX_SAFE } from "../quality-views/read";
 import {
@@ -89,7 +89,12 @@ export function sharesValid(value: unknown): value is MetadataShares {
 export type SharesErrorWord = "network" | "shape" | "status";
 export type SharesOutcome =
   | { readonly kind: "ok"; readonly shares: MetadataShares }
-  | { readonly kind: "error"; readonly word: SharesErrorWord };
+  | {
+      readonly kind: "error";
+      readonly word: SharesErrorWord;
+      /** The API said its budget is spent: a client waits a minute, not seconds. */
+      readonly rateLimited: boolean;
+    };
 
 /** Marks the error the cached read throws for a 2xx body the guard rejected. */
 const INVALID_BODY = "the archive tally's answer does not have the form this page reads";
@@ -103,16 +108,23 @@ export function sharesFailure(err: unknown): SharesErrorWord {
 
 /**
  * Whether the cached read has already logged this failure (`fetchBody` in `api-cache.ts`: a 429 or
- * 5xx answer, and a 2xx body it refused), so a failed render logs one line, never two.
+ * 5xx answer, and a 2xx body it refused), so a failed render logs one line, never two. The 429
+ * raised without a request (`asked` false) was logged by nobody, so it is logged here.
  */
 export function readLoggedIt(err: unknown): boolean {
-  if (err instanceof UpstreamError) return err.status === 429 || err.status >= 500;
+  if (err instanceof UpstreamError) {
+    return err.asked && (err.status === 429 || err.status >= 500);
+  }
   return sharesFailure(err) === "shape";
 }
 
 const TIMEOUT_MS = 5000;
 
-/** The tally, or the word for why there is none. Never throws, and logs one line at most. */
+/**
+ * The tally, or the word for why there is none. Never throws. A failure is logged once, here or by
+ * the cached read; a read the caller's own signal ended (a visitor who left) is not a failure of
+ * the API and is not logged.
+ */
 export async function getMetadataShares(
   init: { signal?: AbortSignal } = {},
 ): Promise<SharesOutcome> {
@@ -127,9 +139,9 @@ export async function getMetadataShares(
     return { kind: "ok", shares };
   } catch (err) {
     const word = sharesFailure(err);
-    if (!readLoggedIt(err)) {
+    if (!init.signal?.aborted && !readLoggedIt(err)) {
       console.error(`[quality-archive] the tally could not be read: ${word}`);
     }
-    return { kind: "error", word };
+    return { kind: "error", word, rateLimited: isRateLimited(err) };
   }
 }
