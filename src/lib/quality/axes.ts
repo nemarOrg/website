@@ -19,8 +19,8 @@
  *   prerequisite that is absent or not computable (`not_computable`), else `unknown`;
  * - Metadata: the rows of `extensions.metadataQuality`, checked by `readMetadataQuality` and laid
  *   over the elements by `mergeItemResults` (website#626); an element the record has no row for is
- *   `not_processed`; a record a guard refuses makes every element `failed` with the site's sentence
- *   in the banner; no record, `not_processed`.
+ *   `not_processed`; a record a guard refuses makes every element a gate rule leaves `failed`, and
+ *   the banner the site's sentence whatever the gate rules say; no record, `not_processed`.
  * - Annotation: `not_processed` until its record exists.
  * - The conformance line: the summary of `extensions.conformance`, checked by `readConformance`.
  *
@@ -170,7 +170,7 @@ export interface Panel {
   readonly tally: readonly TallyEntry[];
   /** The record's provenance, for the "How this was computed" footer; null without a record. */
   readonly provenance: StoredProvenance | null;
-  /** The site's sentence when a guard refused the record, else null. */
+  /** The site's sentence when a guard refused the record, else null; the banner then says it. */
   readonly refused: string | null;
 }
 
@@ -456,17 +456,29 @@ function stateSentence(inventory: Inventory, d: Draft): string {
   return fillFrom(`state.${d.state}`, pool(inventory, d)) ?? qualityCopy(`state_word.${d.state}`);
 }
 
-/** One banner for a panel with no measured element, and each element's sentence. */
+/** A record a guard refused: its word and the site's sentence. */
+interface Refusal {
+  readonly word: string;
+  readonly sentence: string;
+}
+
+/**
+ * One banner for a panel with no measured element, and each element's sentence. A refused record
+ * is the banner whatever the rows' states: a gate rule that decides every row (no recognized
+ * modality) does not hide that a record exists and cannot be shown; the rows then say their own.
+ */
 function finish(
   inventory: Inventory,
   axis: "signal" | "metadata" | "annotation",
   drafts: readonly Draft[],
-  refusal: string | null = null,
+  refusal: Refusal | null = null,
   mirror = false,
   lookup: ReadonlyMap<string, Draft> = new Map(),
 ): { elements: ElementResult[]; banner: PanelBanner | null } {
   let banner: PanelBanner | null = null;
-  if (drafts.length > 0 && !drafts.some((d) => d.state === "measured")) {
+  if (refusal !== null) {
+    banner = { state: "failed", reason: refusal.word, sentence: refusal.sentence };
+  } else if (drafts.length > 0 && !drafts.some((d) => d.state === "measured")) {
     const counts = new Map<QualityState, number>();
     for (const d of drafts) counts.set(d.state, (counts.get(d.state) ?? 0) + 1);
     const state = [...counts.keys()].sort(
@@ -476,10 +488,8 @@ function finish(
     )[0];
     const first = drafts.find((d) => d.state === state) as Draft;
     const sentence =
-      state === "failed" && refusal !== null
-        ? refusal
-        : (fillFrom(`banner.${axis}.${state}`, pool(inventory, first)) ??
-          stateSentence(inventory, first));
+      fillFrom(`banner.${axis}.${state}`, pool(inventory, first)) ??
+      stateSentence(inventory, first);
     banner = { state, reason: first.reason, sentence };
   }
   const elements = drafts.map((d) => ({
@@ -676,7 +686,7 @@ export function evaluateQuality(
       inventory,
       axis,
       own,
-      mine.kind === "refused" ? mine.sentence : null,
+      mine.kind === "refused" ? mine : null,
       input.mirror,
       lookup,
     );
@@ -748,7 +758,7 @@ export function evaluateQuality(
       inventory,
       "signal",
       drafts,
-      summary.kind === "refused" ? summary.sentence : null,
+      summary.kind === "refused" ? summary : null,
     );
     signal = [
       {
