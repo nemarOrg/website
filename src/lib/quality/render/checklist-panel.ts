@@ -7,13 +7,16 @@
  * rows share is said once, under the list (`.rules/ui-data-display.md` rule 9).
  *
  * Above the list, one line tallies the rows by their word (states only, never a score); below it,
- * "How this was computed" holds the record's provenance, the only place a tool name appears.
+ * "How this was computed" holds the record's provenance, the only place a tool name appears, and
+ * the Metadata panel links to the archive page (a link only: no archive number sits beside a
+ * dataset's result).
  */
 
 import { type Child, type Element, h } from "../../quality-views/tree";
 import type { ElementResult, Fix, Panel } from "../axes";
 import { qualityCopy } from "../copy";
 import type { StoredProvenance } from "../item-guards";
+import { siteCopy } from "../site-copy";
 import { ITEM_VALUES, STALE_GLYPH, STATE_LOOK, VALUE_LOOK } from "../states";
 import { tallyText } from "../tally";
 import type { CheckerStale } from "../version";
@@ -21,6 +24,9 @@ import type { Ids } from "./ids";
 import { nameWithTip } from "./info-tip";
 import { coverageText } from "./numbers";
 import { banner, glyph, staleMark, stateNotes } from "./state-mark";
+
+/** The archive page of the metadata items, across all public datasets. */
+export const ARCHIVE_HREF = "/quality/metadata";
 
 /** A fix: its sentence and, when it has a page, the link to it. */
 export function fixLine(fix: Fix): Element {
@@ -205,5 +211,9 @@ export function checklistPanelTree(panel: Panel, ids: Ids): Element {
       ),
     ),
     footer(panel),
+    // The archive-wide counts are a link away, never a number beside this dataset's result.
+    panel.axis === "metadata"
+      ? h("p", { class: "dq-panel-foot" }, h("a", { href: ARCHIVE_HREF }, siteCopy("archive.link")))
+      : null,
   );
 }
