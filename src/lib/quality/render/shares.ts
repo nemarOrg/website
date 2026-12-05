@@ -25,6 +25,7 @@ import {
 import { siteCopy } from "../site-copy";
 import { type Ids, idMaker } from "./ids";
 import { nameWithTip } from "./info-tip";
+import { banner } from "./state-mark";
 
 /** The segments a bar draws, in order, each with the buckets it sums and its look. */
 export const SEGMENTS: readonly {
@@ -111,7 +112,11 @@ function barLabel(element: InventoryElement, item: MetadataArchiveItem, total: n
   const parts = METADATA_ARCHIVE_BUCKETS.filter((b) => item[b] > 0).map((b) =>
     qualityCopy("tally.part", { count: item[b], word: bucketWord(b) }),
   );
-  return `${element.display_name}: ${siteCopy("archive.of_public", { total })}; ${parts.join(", ")}.`;
+  return siteCopy("archive.bar_label", {
+    name: element.display_name,
+    total,
+    parts: parts.join(siteCopy("archive.list_separator")),
+  });
 }
 
 function key(): Element {
@@ -235,7 +240,9 @@ function rows(
         h(
           "span",
           { class: "qa-count dq-num" },
-          item ? siteCopy("archive.of_datasets", { count: item.all, total }) : "–",
+          item
+            ? siteCopy("archive.of_datasets", { count: item.all, total })
+            : siteCopy("archive.no_count"),
         ),
       );
     }),
@@ -253,12 +260,11 @@ export function sharesTree(outcome: SharesOutcome, inventory: Inventory, prefix:
     return h(
       "div",
       { class: "dq qa qa--failed", id: prefix },
-      h(
-        "p",
-        { class: "dq-banner dq-s--failed", role: "note", "data-state": "failed" },
-        h("span", { class: "dq-glyph", "aria-hidden": "true" }, "!"),
-        h("span", {}, siteCopy(`archive.failed.${outcome.word}`)),
-      ),
+      banner({
+        state: "failed",
+        reason: null,
+        sentence: siteCopy(`archive.failed.${outcome.word}`),
+      }),
       rows(elements, null, ids),
     );
   }

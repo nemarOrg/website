@@ -28,7 +28,9 @@ const SITE_COPY: Readonly<Record<string, string>> = Object.freeze({
   "archive.caption":
     "Each bar is the {total} public datasets, by how fully they hold the item. The count beside a bar is the datasets that hold it in every recording.",
   "archive.of_datasets": "{count} of {total} datasets",
-  "archive.of_public": "of {total} public datasets",
+  "archive.bar_label": "{name}: of {total} public datasets; {parts}.",
+  "archive.list_separator": ", ",
+  "archive.no_count": "–",
   "archive.no_counts": "{name}: no counts.",
   "archive.bucket.all": "in every recording",
   "archive.bucket.some": "in some recordings",
