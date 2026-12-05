@@ -1,0 +1,151 @@
+---
+/**
+ * The held OpenNeuro mirror publication requests, a section of `/admin/imports`: each request's
+ * dataset, the cause that holds it (and the server's word behind it, `held_detail`), and how long
+ * it has been held, longest first as the API sends them. Read through the admin's own session
+ * from `GET /admin/imports/held` (`lib/openneuro-mirror-api.ts`).
+ *
+ * A 404 (the API predates the route) says the list is not yet available; any other failure says
+ * the list could not load, so an empty list only ever means none are held.
+ */
+import {
+  HELD_NOT_AVAILABLE,
+  type HeldImportsResult,
+  formatHours,
+  heldCauseLabel,
+  heldStatusLabel,
+} from "../../lib/openneuro-mirror-api";
+
+interface Props {
+  result: HeldImportsResult;
+}
+
+const { result } = Astro.props;
+const held = result.kind === "ok" ? result.response.held : [];
+---
+
+<section class="held" aria-labelledby="held-title" data-held-imports>
+  <h2 class="held__title" id="held-title">
+    Held mirror publications
+    {result.kind === "ok" && <span class="held__count">{held.length}</span>}
+  </h2>
+  {
+    result.kind === "not-available" && (
+      <p class="held__note" data-held-state="not-available">{HELD_NOT_AVAILABLE}</p>
+    )
+  }
+  {
+    result.kind === "error" && (
+      <p class="held__error" role="alert" data-held-state="error">{result.message}</p>
+    )
+  }
+  {
+    result.kind === "ok" && held.length === 0 && (
+      <p class="held__note" data-held-state="empty">No mirror publication is held.</p>
+    )
+  }
+  {
+    result.kind === "ok" && held.length > 0 && (
+      <table class="held__table" data-held-state="list">
+        <thead>
+          <tr>
+            <th scope="col">Dataset</th>
+            <th scope="col">Cause</th>
+            <th scope="col">Held for</th>
+            <th scope="col">Request</th>
+          </tr>
+        </thead>
+        <tbody>
+          {held.map((row) => (
+            <tr data-held-row data-dataset-id={row.dataset_id}>
+              <td>
+                <a href={`/dataset/${row.dataset_id}`}>{row.dataset_id}</a>
+                {row.source_id && <span class="held__muted"> from {row.source_id}</span>}
+              </td>
+              <td>
+                <span data-held-cause={row.cause}>{heldCauseLabel(row.cause)}</span>
+                {row.held_detail && <span class="held__muted held__detail">{row.held_detail}</span>}
+              </td>
+              <td class="held__num" data-held-hours>{formatHours(row.hours_held)}</td>
+              <td class="held__muted">#{row.request_id} &middot; <span data-held-status={row.status}>{heldStatusLabel(row.status)}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )
+  }
+</section>
+
+<style>
+  .held {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-start: var(--space-6);
+  }
+  .held__title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-base);
+    font-weight: var(--fw-semibold);
+    color: var(--color-fg);
+  }
+  .held__count {
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-medium);
+    color: var(--admin-text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  /* The admin empty and error cards, duplicated from admin/imports.astro (scoped styles). */
+  .held__note {
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--admin-surface);
+    color: var(--color-fg-muted);
+    font-size: var(--fs-sm);
+  }
+  .held__error {
+    margin: 0;
+    background: var(--admin-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: inset 3px 0 0 var(--admin-error);
+    color: var(--color-fg);
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--fs-sm);
+  }
+  .held__table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    background: var(--admin-surface);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+  }
+  .held__table th,
+  .held__table td {
+    padding: var(--space-2) var(--space-3);
+    text-align: start;
+    vertical-align: top;
+    border-block-end: 1px solid var(--color-border);
+  }
+  .held__table th {
+    color: var(--color-fg-muted);
+    font-weight: var(--fw-medium);
+  }
+  .held__num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .held__muted {
+    color: var(--admin-text-3);
+  }
+  .held__detail {
+    display: block;
+    font-family: var(--font-mono, monospace);
+    font-size: var(--fs-xs);
+  }
+</style>

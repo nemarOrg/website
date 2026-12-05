@@ -205,7 +205,10 @@ describe("profileGaps: orcid_verified", () => {
       "github_username",
     ]);
     expect(GAP_FIELDS.indexOf("orcid_verified")).toBe(GAP_FIELDS.indexOf("family_name") + 1);
-    expect(GAP_FIELDS.indexOf("github_username")).toBe(GAP_FIELDS.indexOf("orcid_verified") + 1);
+    // `orcid_signed_in` sits between them in the table (not derivable, so the
+    // derived list above skips it).
+    expect(GAP_FIELDS.indexOf("orcid_signed_in")).toBe(GAP_FIELDS.indexOf("orcid_verified") + 1);
+    expect(GAP_FIELDS.indexOf("github_username")).toBe(GAP_FIELDS.indexOf("orcid_signed_in") + 1);
   });
 
   it("blocks only upload access", () => {
@@ -219,6 +222,54 @@ describe("profileGaps: orcid_verified", () => {
       "Verified ORCID iD is missing: needed to request upload access. Set it in Settings or run `nemar auth profile orcid link`.",
     );
     expect(gap.href).toBe("/settings#orcid-card");
+  });
+});
+
+/**
+ * The ORCID sign-in row (nemar-cli #2098, nemarOrg/nemar-cli#2685; ADR 0106,
+ * amendment of 2026-12-02): an attested iD is enough for upload access and
+ * not for compute access. The backend names this row; the session cannot.
+ */
+describe("profileGaps: orcid_signed_in", () => {
+  it("blocks only compute access, and is set where an iD is linked", () => {
+    const [gap] = gapsForFields(["orcid_signed_in"]);
+    expect(gap.known).toBe(true);
+    expect(gap.blocks).toEqual(["compute_access"]);
+    expect(gap.href).toBe("/settings#orcid-card");
+  });
+
+  it("prints the exact sentence nemar-cli prints", () => {
+    const [gap] = gapsForFields(["orcid_signed_in"]);
+    expect(describeGap(gap)).toBe(
+      "An ORCID sign-in is missing: needed to request compute access. Set it in Settings (sign in with ORCID there) or run `nemar auth profile orcid link`.",
+    );
+  });
+
+  it("is never derived from a session, which does not carry the fact", () => {
+    // `/auth/me` deliberately omits whether a sign-in row exists, so raising
+    // the gap here would nag every account, signed in or not.
+    for (const orcid_verified of [true, false, undefined]) {
+      expect(
+        profileGaps({ status: "active", email_verified: true, orcid_verified }, PUBLISHED).map(
+          (g) => g.field,
+        ),
+      ).not.toContain("orcid_signed_in");
+    }
+  });
+
+  it("renders from the wire: an attested account has no upload gap and one compute gap", () => {
+    const attested: ProfileGapAccount = {
+      ...accountMissing(new Set<GapField>()),
+      orcid_verified: true,
+      profile_gaps: [
+        { field: "orcid_signed_in", blocks: ["compute_access"], set_on: ["web", "cli"] },
+      ],
+    };
+    const gaps = profileGaps(attested, PUBLISHED);
+    expect(gaps.map((g) => [g.field, g.blocks])).toEqual([["orcid_signed_in", ["compute_access"]]]);
+    expect(gapsBlocking(gaps, "upload_access")).toEqual([]);
+    // Compute-only, so withheld while the compute terms are unpublished.
+    expect(profileGaps(attested, UNPUBLISHED)).toEqual([]);
   });
 });
 
@@ -480,6 +531,7 @@ describe("compute access: blocks and the affiliation row", () => {
       given_name: ["upload_access", "compute_access", "publication"],
       family_name: ["upload_access", "compute_access", "publication"],
       orcid_verified: ["upload_access"],
+      orcid_signed_in: ["compute_access"],
       github_username: ["upload_access", "publication"],
       city: ["upload_access", "compute_access"],
       country: ["upload_access", "compute_access"],

@@ -419,6 +419,9 @@ export const ACCOUNT_COPY = {
   "gap.field.given_name.label": "Given name",
   "gap.field.family_name.label": "Family name",
   "gap.field.orcid_verified.label": "Verified ORCID iD",
+  // Compute access asks for an ORCID sign-in, which an attested iD lacks (nemar-cli #2098; ADR 0106,
+  // amendment of 2026-12-02). Set on the `orcid_verified` row's surfaces: linking signs in.
+  "gap.field.orcid_signed_in.label": "An ORCID sign-in",
   "gap.field.github_username.label": "GitHub handle",
   "gap.field.city.label": "City",
   "gap.field.country.label": "Country",
@@ -444,6 +447,9 @@ export const ACCOUNT_COPY = {
   "gap.field.family_name.set_on.web.orcid": "your ORCID record at orcid.org, then sign in again",
   "gap.field.orcid_verified.set_on.web": "Settings",
   "gap.field.orcid_verified.set_on.cli": "nemar auth profile orcid link",
+  // Its own web half: the Settings control is the same, but what to do there is sign in with
+  // ORCID, not link an iD (nemar-cli #2098; ADR 0106, amendment of 2026-12-02).
+  "gap.field.orcid_signed_in.set_on.web": "Settings (sign in with ORCID there)",
   "gap.field.github_username.set_on.web": "Settings",
   "gap.field.github_username.set_on.cli": "nemar auth profile set-github",
   "gap.field.city.set_on.web": "Settings",
