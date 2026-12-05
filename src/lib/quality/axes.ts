@@ -526,6 +526,12 @@ function precondition(
     sentence,
     fix: null,
   });
+  // A dataset that is not public shows nothing of its catalog row or its records: each line says
+  // what a gated row says, never stored bytes, a refusal, or the validator's verdict and counts.
+  if (input.notPublic) {
+    const d = draft(element, "withheld", { reason: "not_public", gate: true });
+    return plain({ ...d, sentence: stateSentence(inventory, d), fix: null });
+  }
   if (element.id === "precondition.integrity") {
     const i = input.integrity;
     if (i === null) {
@@ -688,7 +694,8 @@ export function evaluateQuality(
   const lookup = new Map<string, ElementResult>(merged.map((e) => [e.element.id, e]));
   const panel = (axis: "metadata" | "annotation"): Panel => {
     const own = merged.filter((e) => e.element.axis === axis);
-    const mine = axis === "metadata" ? record : ({ kind: "none" } as const);
+    // A record of a dataset that is not public gives the panel no provenance and no stale note.
+    const mine = axis === "metadata" && !input.notPublic ? record : ({ kind: "none" } as const);
     const { elements, banner } = finish(
       inventory,
       axis,
@@ -733,7 +740,10 @@ export function evaluateQuality(
       ? qualityCopy("qualifier.not_supported_part", { datatype: datatypeWords(unsupportedPart) })
       : null;
 
-  const summary = readQualitySummary(input.document, input.datasetId);
+  // A summary of a dataset that is not public is not read: no recipe card, count or provenance.
+  const summary = input.notPublic
+    ? ({ kind: "none" } as const)
+    : readQualitySummary(input.document, input.datasetId);
   let signal: SignalCard[];
   if (summary.kind === "shown") {
     signal = recipeOrder(summary.recipes).map((recipe) => {

@@ -555,7 +555,7 @@ describe("preconditions", () => {
     ]);
   });
 
-  it("integrity is never withheld", () => {
+  it("integrity is not withheld for an anonymous deposit", () => {
     const doc = spread();
     doc.anonymous = true;
     expect(integrity({ document: doc }).state).toBe("measured");
@@ -867,6 +867,84 @@ describe("the metadata record (captured from nemar-cli's real route)", () => {
     });
     expect(line(page("meg")).state).toBe("not_processed");
     expect(page("meg").conformance).toBeNull();
+  });
+
+  describe("a dataset that is not public shows nothing derived from a record", () => {
+    const WITHHELD = "Withheld: this dataset is not public.";
+    const lineOf = (p: QualityPage, id: string) =>
+      p.preconditions.find((r) => r.element.id === id) as ElementResult;
+    const refusedDocument = (): Loose => {
+      const doc = metadataInputOf("eeg-partial").document as Loose;
+      doc.extensions.conformance = {};
+      return doc;
+    };
+    const cases: readonly [string, () => QualityInput, RegExp][] = [
+      [
+        "a refused conformance document",
+        () => metadataInputOf("eeg-partial", { document: refusedDocument() }),
+        /cannot show it/,
+      ],
+      ["a valid passing one", () => metadataInputOf("eeg-partial"), /Passes the BIDS validator/],
+      [
+        "a failing one",
+        () => metadataInputOf("mirror", { mirror: false }),
+        /Fails the BIDS validator/,
+      ],
+    ];
+    for (const [name, input, said] of cases) {
+      it(`the conformance line, ${name}: withheld, no refusal, verdict or count`, () => {
+        // The same document on a public dataset says what must not appear.
+        const open = lineOf(evaluateQuality(input()), "precondition.conformance");
+        expect(open.sentence).toMatch(said);
+        const p = evaluateQuality({ ...input(), notPublic: true });
+        const line = lineOf(p, "precondition.conformance");
+        expect([line.state, line.reason, line.value, line.sentence, line.fix]).toEqual([
+          "withheld",
+          "not_public",
+          null,
+          WITHHELD,
+          null,
+        ]);
+        expect(p.conformance).toBeNull();
+        const text = JSON.stringify([p.preconditions, p.conformance]);
+        expect(text).not.toContain(open.sentence as string);
+        expect(text).not.toMatch(/cannot show it|BIDS validator \d|\d+ (errors?|warnings?)/);
+      });
+    }
+
+    it("the integrity line: withheld, never the stored bytes", () => {
+      const p = evaluateQuality(
+        inputOf("spread", {
+          notPublic: true,
+          integrity: { dataComplete: 0, bytesPresent: 1024, fileSize: 4096 },
+        }),
+      );
+      const line = lineOf(p, "precondition.integrity");
+      expect([line.state, line.reason, line.value, line.sentence]).toEqual([
+        "withheld",
+        "not_public",
+        null,
+        WITHHELD,
+      ]);
+      expect(JSON.stringify(p.preconditions)).not.toContain("KB");
+    });
+
+    it("a valid summary and record: no recipe card, count, provenance or stale note", () => {
+      const s = evaluateQuality(inputOf("spread", { notPublic: true, currentVersion: "v9.0.0" }));
+      expect(s.signal).toHaveLength(1);
+      expect([s.signal[0].recipe, s.signal[0].summary, s.signal[0].stale]).toEqual([
+        null,
+        null,
+        null,
+      ]);
+      expect(s.signal[0].unlisted).toEqual([]);
+      expect(s.signal[0].banner?.reason).toBe("not_public");
+      const m = evaluateQuality(
+        metadataInputOf("eeg-full", { notPublic: true, currentVersion: "v9.0.0" }),
+      ).metadata;
+      expect([m.provenance, m.stale, m.checkerStale, m.refused]).toEqual([null, null, null, null]);
+      expect(m.banner?.reason).toBe("not_public");
+    });
   });
 });
 
