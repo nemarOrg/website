@@ -616,6 +616,8 @@ describe("the metadata record (captured from nemar-cli's real route)", () => {
     const task = row(p, "task_description");
     expect([task.value, task.coverage]).toEqual(["placeholder", { with: 6, of: 6 }]);
     expect(task.counts?.present).toBe(0);
+    // All 6 recordings lack it, and the contract's sentence still says "the other 6": pinned as the
+    // contract words it today, until nemarOrg/nemar-cli#2885 changes the copy.
     expect(task.fix).toEqual({
       sentence: "Add TaskDescription or Instructions to the sidecars of the other 6 recordings.",
       href: "https://docs.nemar.org/quality/metadata#task-description",
@@ -720,6 +722,8 @@ describe("the metadata record (captured from nemar-cli's real route)", () => {
       "withheld",
       "Withheld: fewer than 5 participants.",
     ]);
+    // A withheld row carries nothing to count.
+    expect([small.value, small.coverage, small.counts]).toEqual([null, null, null]);
     const unknown = row(page("unknown"), "task_description");
     expect([unknown.state, unknown.reason, unknown.fix]).toEqual(["unknown", "invalid_json", null]);
     const meg = page("meg");
@@ -767,6 +771,32 @@ describe("the metadata record (captured from nemar-cli's real route)", () => {
     expect(p.metadata.refused).toBe(ITEM_SENTENCES.item_rule_broken);
     expect(p.metadata.tally).toEqual([]);
     expect(p.metadata.provenance).toBeNull();
+  });
+
+  it("a refused record of a dataset with no recognized modality keeps the refusal", () => {
+    const input = metadataInputOf("eeg-full", { modalities: [] });
+    (input.document as Loose).extensions.metadataQuality.items[3].with = 7;
+    const p = evaluateQuality(input);
+    // The gate decides the rows; the banner still says a record exists and cannot be shown.
+    expect(p.metadata.elements.every((r) => r.reason === "modality_unknown")).toBe(true);
+    expect(p.metadata.banner).toEqual({
+      state: "failed",
+      reason: "item_rule_broken",
+      sentence: ITEM_SENTENCES.item_rule_broken,
+    });
+    expect(p.metadata.refused).toBe(ITEM_SENTENCES.item_rule_broken);
+    expect(p.metadata.elements.every((r) => r.sentence !== null)).toBe(true);
+    // Without a refusal, the modality banner stands.
+    const plain = evaluateQuality(metadataInputOf("eeg-full", { modalities: [] }));
+    expect(plain.metadata.banner?.reason).toBe("modality_unknown");
+  });
+
+  it("a dataset that is not public: its record's rows are overruled in one log line", () => {
+    const p = evaluateQuality(metadataInputOf("eeg-full", { notPublic: true }));
+    expect(p.metadata.elements.every((r) => r.state === "withheld")).toBe(true);
+    // One line for the render, naming every overruled row, not one line per row.
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[quality\] 13 item results/));
   });
 
   it("an anonymous deposit's records are never read", () => {
