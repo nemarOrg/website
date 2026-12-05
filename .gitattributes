@@ -20,3 +20,6 @@ test/fixtures/quality-summary/dataset-quality-verdicts.json linguist-generated=t
 # src/lib/quality/vocabulary/pin.json, which stays readable.
 src/lib/quality/vocabulary/inventory.json linguist-generated=true
 src/lib/quality/vocabulary/copy.json linguist-generated=true
+# The metadata records' verdicts are captured from nemar-cli by
+# scripts/capture-metadata-quality-fixtures.mjs; one line per case.
+test/fixtures/quality-metadata/verdicts.json linguist-generated=true
