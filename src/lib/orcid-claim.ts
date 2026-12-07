@@ -166,6 +166,17 @@ export function claimRefusalView(
 }
 
 /**
+ * Whether the page still holds a live code after a refusal. Only `retry_code` keeps the code form
+ * on screen, so only it keeps the flag; every other step (the code was spent, nothing was sent, or
+ * the claim ended) clears it. Without the reset, a spent code's form would come back on the next
+ * limit or unknown refusal, and typing into it could only end the claim with `claim_expired`.
+ * A request that answers `code_sent: true` sets the flag again.
+ */
+export function nextCodeSent(previous: boolean, view: Pick<ClaimRefusalView, "step">): boolean {
+  return view.step === "retry_code" ? previous : false;
+}
+
+/**
  * What the offer says before anything was sent. The masked address is known only from the request
  * route's answer, and that route sends the code, so the first offer cannot name it: `{label}` is
  * filled with these words, and the masked address is shown once the request answers.

@@ -78,6 +78,30 @@ describe("the claim page", () => {
     expect(claim).not.toMatch(/(sentEl|doneEl)\.hidden/);
   });
 
+  it("moves the sent-code flag through nextCodeSent after each refusal", () => {
+    expect(claim).toMatch(
+      /claimRefusalView\(body, \{ codeSent \}\);\s*codeSent = nextCodeSent\(codeSent, view\);/,
+    );
+    // The only writes: the start, a sent code, and the transition after a refusal.
+    expect(claim.match(/codeSent = [^;]*;/g)).toEqual([
+      "codeSent = false;",
+      "codeSent = nextCodeSent(codeSent, view);",
+      "codeSent = true;",
+    ]);
+  });
+
+  it("clears the sent line for every step but retry_code", () => {
+    const apply = claim.slice(claim.indexOf("const apply ="), claim.indexOf("const readJson"));
+    const retry = apply.indexOf('if (step === "retry_code")');
+    const clear = apply.indexOf('sentEl.textContent = "";');
+    expect(retry).toBeGreaterThan(-1);
+    expect(clear).toBeGreaterThan(apply.indexOf("return;", retry));
+  });
+
+  it("marks the code field invalid on a code of the wrong shape", () => {
+    expect(claim).toMatch(/showError\(CODE_SHAPE\);\s*markCode\(true\);/);
+  });
+
   it("describes the code field by the sent status, and by the error on a wrong code", () => {
     expect(claim).toContain('aria-describedby="claim-sent"');
     expect(claim).toContain('id="claim-sent"');

@@ -8,6 +8,7 @@ import {
   claimNextHref,
   claimOfferSentence,
   claimRefusalView,
+  nextCodeSent,
   normalizeClaimCode,
   readClaimRequest,
   readClaimVerify,
@@ -142,6 +143,43 @@ describe("claimRefusalView", () => {
       const view = claimRefusalView(refusal(code, { attempts_left: 1 }));
       expect(view.sentence).not.toContain("never shown");
     }
+  });
+});
+
+describe("nextCodeSent", () => {
+  it("keeps the flag only while the code form stays", () => {
+    expect(nextCodeSent(true, { step: "retry_code" })).toBe(true);
+    expect(nextCodeSent(false, { step: "retry_code" })).toBe(false);
+    for (const step of ["request_again", "start_over", "stop"] as const) {
+      expect(nextCodeSent(true, { step }), step).toBe(false);
+    }
+  });
+
+  /** The page's own loop: each refusal is read with the flag, then the flag moves on. */
+  function run(bodies: readonly unknown[]): string[] {
+    let codeSent = true; // a request answered code_sent: true
+    return bodies.map((body) => {
+      const view = claimRefusalView(body, { codeSent });
+      codeSent = nextCodeSent(codeSent, view);
+      return view.step;
+    });
+  }
+
+  it.each([
+    ["claim_too_many", refusal("claim_too_many")],
+    ["claim_send_failed", refusal("claim_send_failed")],
+    ["an unknown refusal", { error: "Claim failed" }],
+  ])("shows the send button, not a spent code's form, after the last guess and %s", (_n, body) => {
+    expect(run([refusal("code_incorrect", { attempts_left: 0 }), body])).toEqual([
+      "request_again",
+      "request_again",
+    ]);
+  });
+
+  it("keeps a live code's form through a wrong guess and a limit", () => {
+    expect(
+      run([refusal("code_incorrect", { attempts_left: 3 }), refusal("claim_too_many")]),
+    ).toEqual(["retry_code", "retry_code"]);
   });
 });
 

@@ -234,6 +234,7 @@ const offer = claimOfferSentence();
     type ClaimNextStep,
     claimNextHref,
     claimRefusalView,
+    nextCodeSent,
     normalizeClaimCode,
     readClaimRequest,
     readClaimVerify,
@@ -306,6 +307,8 @@ const offer = claimOfferSentence();
         codeEl.focus();
         return;
       }
+      // Every other step leaves no code to type, so the line about the sent one goes too.
+      sentEl.textContent = "";
       if (step === "request_again") {
         codeForm.hidden = true;
         sendPanel.hidden = false;
@@ -325,6 +328,7 @@ const offer = claimOfferSentence();
     };
     const refuse = (body: unknown): void => {
       const view = claimRefusalView(body, { codeSent });
+      codeSent = nextCodeSent(codeSent, view);
       showError(view.sentence);
       markCode(view.code === "code_incorrect");
       apply(view.step);
@@ -369,6 +373,7 @@ const offer = claimOfferSentence();
       const code = normalizeClaimCode(codeEl.value);
       if (!code) {
         showError(CODE_SHAPE);
+        markCode(true);
         return;
       }
       setBusy(true);
