@@ -174,11 +174,16 @@ jobs:
       # shared/contract/account-claim.ts (the claim routes' refusal codes and their claim.* keys, which
       # the /auth/orcid/claim page branches on). Same `dev` pairing and strict: red until
       # nemarOrg/nemar-cli epic #2910 reaches dev; nemar-cli dev merges first, website staging second.
+      # test/collaborator-reconcile-drift.test.ts is an EIGHTEENTH, against
+      # backend/src/services/collaborator-reconcile.ts: its LISTING_REFRESH_DEADLINE_MS is the copy
+      # src/lib/collaborators-api.ts sets the collaborator list's deadline from. Same `dev` pairing
+      # and strict: red until epic #2910 reaches dev.
       - uses: actions/checkout@v4
         with:
           repository: nemarOrg/nemar-cli
           path: nemar-cli-contract
           sparse-checkout: |
+            /backend/src/services/collaborator-reconcile.ts
             /backend/src/services/mail-links.ts
             /shared/compute-access-state.ts
             /shared/compute-naming.ts
@@ -218,6 +223,7 @@ jobs:
         env:
           NEMAR_CLI_ACCOUNT_CLAIM_CONTRACT: nemar-cli-contract/shared/contract/account-claim.ts
           NEMAR_CLI_ACCOUNT_COPY: nemar-cli-contract/shared/contract/account-copy.ts
+          NEMAR_CLI_COLLABORATOR_RECONCILE: nemar-cli-contract/backend/src/services/collaborator-reconcile.ts
           NEMAR_CLI_COMPUTE_ACCESS_CONTRACT: nemar-cli-contract/shared/contract/compute-terms.ts
           NEMAR_CLI_COMPUTE_CONTRACT: nemar-cli-contract/shared/contract/compute.ts
           NEMAR_CLI_COMPUTE_RESPONSES_CONTRACT: nemar-cli-contract/shared/contract/compute-responses.ts
