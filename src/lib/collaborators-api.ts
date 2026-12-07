@@ -40,11 +40,11 @@ export const COLLABORATOR_LIST_TIMEOUT_MS = 10_000;
  * Per-operation request deadlines, exported so the difference between them is
  * a pinned contract rather than loose magic numbers.
  *
- * - `list` — SSRs `/dataset/:id/collaborators`, the page's primary content. Not
+ * - `list`: SSRs `/dataset/:id/collaborators`, the page's primary content. Not
  *   a plain D1 read any more: before answering, the API may refresh the rows'
  *   GitHub states for up to {@link BACKEND_LISTING_REFRESH_DEADLINE_MS}, so its
  *   deadline is {@link COLLABORATOR_LIST_TIMEOUT_MS}.
- * - `invite` — grants repo access on the dataset's GitHub repo as well as
+ * - `invite`: grants repo access on the dataset's GitHub repo as well as
  *   writing the row, so it carries a third-party round-trip of its own.
  *   It is a user-initiated click with a spinner, so a longer wait degrades one
  *   form rather than the whole render.
