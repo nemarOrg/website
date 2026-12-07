@@ -5,6 +5,7 @@
  * `dashboardApiBase` in `./api-base.ts`) so the session cookie attaches
  * automatically without broadening it to other `*.nemar.org` hosts.
  */
+import { ACCOUNT_COPY, type AccountCopyKey, fillCopy } from "./account-copy";
 import { dashboardApiBase, readError } from "./api-base";
 import type { AuthSession } from "./auth";
 import { DashboardApiError } from "./dashboard-api";
@@ -35,18 +36,139 @@ export const COLLABORATOR_TIMEOUTS_MS = {
   invite: 15_000,
 } as const;
 
+/**
+ * What GitHub shows for one grant (nemar-cli `COLLABORATOR_GITHUB_STATES`, #2196): `accepted` (a
+ * direct collaborator of the repository), `pending` (an open invitation), `expired` (GitHub
+ * expired the invitation), `absent` (neither). There is no state for "GitHub could not be read":
+ * that is never stored, so the row keeps NULL (never checked) or the last complete read.
+ */
+export type CollaboratorGithubState = "accepted" | "pending" | "expired" | "absent";
+
 export interface Collaborator {
   readonly username: string;
-  readonly github_username: string;
+  /** Null when the person has no GitHub handle on their profile. */
+  readonly github_username: string | null;
   readonly access_type: "invited" | "requested";
   readonly granted_at: string;
-  readonly granted_by_username: string;
+  readonly granted_by_username: string | null;
+  /**
+   * As stored by the API (nemar-cli epic #2910). Absent from a backend older than the field; null
+   * when never checked. A word this site does not know is passed through as the API sent it.
+   */
+  readonly github_state?: CollaboratorGithubState | string | null;
+  /** When the open invitation was sent, SQLite's `YYYY-MM-DD HH:MM:SS` (UTC); null when unknown. */
+  readonly github_invited_at?: string | null;
 }
 
 export interface CollaboratorListResponse {
   readonly dataset_id: string;
   readonly collaborators: readonly Collaborator[];
   readonly count: number;
+  /**
+   * True when GitHub could not be read for this listing: the states are the stored ones, from the
+   * last check that completed. Absent from an older backend, read as false.
+   */
+  readonly github_state_stale?: boolean;
+}
+
+/**
+ * The label for what GitHub shows about one collaborator, from `collaborator.github.*`: the same
+ * rule as nemar-cli's `collaboratorGithubLabel` (src/commands/dataset.ts). A stored state is shown
+ * whatever the profile holds now. A null state is "not checked yet", never "has access" or
+ * "absent", unless the person has no GitHub handle, in which case there is nothing to check.
+ * `pending` names the day the invitation was sent when it is stored, and drops the date otherwise:
+ * a placeholder is never shown unfilled.
+ *
+ * Null when the API did not send the field at all (a backend from before it existed): the page
+ * then shows no GitHub state rather than claiming one was never checked.
+ */
+export function collaboratorGithubLabel(collaborator: Collaborator): string | null {
+  if (!Object.hasOwn(collaborator, "github_state")) return null;
+  const state = collaborator.github_state ?? null;
+  switch (state) {
+    case "accepted":
+      return ACCOUNT_COPY["collaborator.github.accepted"];
+    case "pending": {
+      const day = invitationDay(collaborator.github_invited_at);
+      return day
+        ? fillCopy(ACCOUNT_COPY["collaborator.github.pending"], { date: day })
+        : ACCOUNT_COPY["collaborator.github.pending_undated"];
+    }
+    case "expired":
+      return ACCOUNT_COPY["collaborator.github.expired"];
+    case "absent":
+      return ACCOUNT_COPY["collaborator.github.absent"];
+    case null:
+      return collaborator.github_username
+        ? ACCOUNT_COPY["collaborator.github.unchecked"]
+        : ACCOUNT_COPY["collaborator.github.no_handle"];
+    default:
+      return state;
+  }
+}
+
+/**
+ * The day of a stored invitation time, the way the API's invite answer fills the same `{date}`:
+ * the first ten characters of SQLite's UTC timestamp. Undefined for anything that does not start
+ * with a calendar date.
+ */
+function invitationDay(stored: string | null | undefined): string | undefined {
+  if (typeof stored !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(stored)) return undefined;
+  return stored.slice(0, 10);
+}
+
+/** The line under the list when the states shown are the stored ones, or null when they are current. */
+export function collaboratorStaleNote(
+  response: Pick<CollaboratorListResponse, "github_state_stale">,
+): string | null {
+  return response.github_state_stale === true
+    ? ACCOUNT_COPY["collaborator.github.stale_note"]
+    : null;
+}
+
+/**
+ * The sentence for each `code` of `POST /datasets/:id/invite` (nemar-cli
+ * `COLLABORATOR_INVITE_COPY`). Each says whether anything was sent, because GitHub mails the
+ * invitee.
+ */
+const INVITE_OUTCOME_COPY: Readonly<Record<string, AccountCopyKey>> = {
+  sent: "collaborator.invite.sent",
+  resent: "collaborator.invite.resent",
+  still_pending: "collaborator.invite.still_pending",
+  already_accepted: "collaborator.invite.already_accepted",
+  github_unavailable: "collaborator.invite.github_unavailable",
+  github_refused: "collaborator.invite.github_refused",
+  github_handle_not_found: "collaborator.invite.handle_not_found",
+  github_handle_changed: "collaborator.invite.handle_changed",
+  user_no_github: "collaborator.invite.no_handle",
+};
+
+/**
+ * The sentence for an invite answer's `code`, or undefined for a code this site does not know.
+ *
+ * `still_pending` carries the day the open invitation was sent, which the answer does not send on
+ * its own: the API's `message` is that same sentence with the day filled, so it is used when it
+ * has exactly the declared shape, and nothing is shown from it otherwise.
+ */
+export function inviteOutcomeSentence(
+  code: string | null | undefined,
+  serverMessage?: unknown,
+): string | undefined {
+  if (!code || !Object.hasOwn(INVITE_OUTCOME_COPY, code)) return undefined;
+  const template = ACCOUNT_COPY[INVITE_OUTCOME_COPY[code]];
+  if (!/\{\w+\}/.test(template)) return template;
+  return typeof serverMessage === "string" && filledFrom(template, serverMessage)
+    ? serverMessage
+    : undefined;
+}
+
+/** Whether `text` is `template` with each `{name}` filled by a short run of non-empty text. */
+function filledFrom(template: string, text: string): boolean {
+  const pattern = template
+    .split(/\{\w+\}/)
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("[^\\n]{1,40}");
+  return new RegExp(`^${pattern}$`).test(text);
 }
 
 export async function listCollaborators(
@@ -80,6 +202,9 @@ export interface InviteResponse {
   readonly message: string;
   readonly dataset_id: string;
   readonly invitee: string;
+  /** What the invite did on GitHub (nemar-cli epic #2910); absent from an older backend. */
+  readonly code?: string;
+  readonly github_state?: CollaboratorGithubState | null;
 }
 
 /** Invite a collaborator by NEMAR username via POST /datasets/:id/invite. */
@@ -105,11 +230,22 @@ export async function inviteCollaborator(
     },
   );
   if (!res.ok) {
+    // The outcome word is in `code`; `error` carries the sentence on these refusals (a released CLI
+    // prints `error`), except `user_no_github`, and on refusals from before the codes existed.
+    const outcome = await res
+      .clone()
+      .json()
+      .then((body: unknown) =>
+        body && typeof body === "object" && typeof (body as { code?: unknown }).code === "string"
+          ? (body as { code: string }).code
+          : undefined,
+      )
+      .catch(() => undefined);
     const detail = await readError(res);
     throw new DashboardApiError(
       `Invite failed: ${detail.message ?? res.statusText}`,
       res.status,
-      detail.code,
+      outcome ?? detail.code,
     );
   }
   return (await res.json()) as InviteResponse;
