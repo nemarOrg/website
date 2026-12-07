@@ -15,6 +15,15 @@ The release pull request from `staging` to `main` moves those entries under the 
 
 ### Added
 
+- **Recovering an account by the ORCID iD it lists** (`/auth/orcid/claim`; nemar-cli ADR 0170, nemarOrg/nemar-cli#2691).
+  The page the API's ORCID callback sends a person to when the iD they proved is listed on one existing account with no ORCID sign-in behind it:
+  it offers a code mailed to that account's address on record, names the masked address once the code is sent, redeems the code, and moves on only to a same-origin path.
+  Every refusal is shown with its `claim.*` sentence, and the sign-in page shows `orcid_claim_ambiguous` and `orcid_claim_unavailable` with theirs.
+  It must reach production before the nemar-cli release that carries the redirect.
+- **What GitHub shows for each collaborator** (nemarOrg/nemar-cli#2196) on `/dataset/<id>/collaborators`:
+  a column with the `collaborator.github.*` label for the stored state (accepted, pending with its day, expired, absent, not checked, no handle), a note when GitHub could not be read, and the invite form's `collaborator.invite.*` sentence for what an invite did.
+  A collaborator with no GitHub handle is no longer linked to `github.com/null`.
+
 - **Rules for data displays** (`.rules/ui-data-display.md`), linked from `AGENTS.md` and `.rules/design-language.md`.
   Binding rules, each with its reason, for charts, quality views and the signal viewer:
   augment the existing surfaces, one level per surface, human names and units declared once, typography, restraint, balance, chart keys, honest empty states with coverage, interaction patterns, accessibility and theming, and drawing from data.
