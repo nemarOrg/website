@@ -608,6 +608,31 @@ export const ACCOUNT_COPY = {
   // `collaborator.github.no_handle` label, as a full sentence for a response.
   "collaborator.invite.no_handle":
     "This person has no GitHub handle on their profile, so there is nothing to invite on GitHub. Ask them to add one in Settings.",
+
+  // -------------------------------------------------------------------------
+  // Recovering an existing account by the ORCID iD it lists (nemar-cli #2691,
+  // ADR 0170; transcribed from nemar-cli d60448961). Shown by
+  // /auth/orcid/claim (`./orcid-claim.ts`), and `claim.ambiguous` /
+  // `claim.unavailable` also by /login for the callback's redirect codes.
+  // `{label}` is the MASKED form of the account's address, as the request
+  // route returns it; no sentence here ever carries a full address.
+  // `claim.contact_support` is the neutral sentence for a refusal whose cause
+  // the page cannot name.
+  // -------------------------------------------------------------------------
+  "claim.offer":
+    "This ORCID iD is listed on an existing NEMAR account. We can send a code to that account’s address, {label}, to finish linking your ORCID iD.",
+  "claim.code_sent": "We sent a code to {label}. Enter it to finish linking your ORCID iD.",
+  "claim.code_incorrect": "That code is not correct. Attempts left: {count}.",
+  "claim.too_many": "Too many codes were requested. Try again later.",
+  "claim.completed": "Your ORCID iD is now linked to this account. Sign in with ORCID from now on.",
+  "claim.expired":
+    "This request expired or the account changed. Sign in with ORCID again to start over.",
+  "claim.unavailable":
+    "This account cannot be recovered here. Write to support@nemar.org from the account’s address and an admin will help.",
+  "claim.ambiguous":
+    "More than one NEMAR account lists this ORCID iD. Write to support@nemar.org and an admin will help.",
+  "claim.contact_support":
+    "This could not be finished here. Write to support@nemar.org from the account’s address and an admin will help.",
 } as const;
 
 export type AccountCopyKey = keyof typeof ACCOUNT_COPY;
