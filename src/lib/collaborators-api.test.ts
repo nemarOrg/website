@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_COPY } from "./account-copy";
 import type { AuthSession } from "./auth";
 import {
+  BACKEND_LISTING_REFRESH_DEADLINE_MS,
   COLLABORATOR_TIMEOUTS_MS,
   type Collaborator,
   collaboratorGithubLabel,
@@ -180,6 +181,16 @@ describe("request deadlines", () => {
     });
     controller.abort(new Error("caller went away"));
     await expect(pending).rejects.toThrow("caller went away");
+  });
+
+  // The list read waits on the API's GitHub refresh of the listing (nemar-cli
+  // LISTING_REFRESH_DEADLINE_MS). A deadline no longer than that one aborts the
+  // page just as the API answers with the stored states and the stale note.
+  it("outlasts the backend's listing refresh with room for the reads around it", () => {
+    expect(BACKEND_LISTING_REFRESH_DEADLINE_MS).toBe(5_000);
+    expect(COLLABORATOR_TIMEOUTS_MS.list).toBeGreaterThanOrEqual(
+      2 * BACKEND_LISTING_REFRESH_DEADLINE_MS,
+    );
   });
 
   // Invite carries a GitHub round-trip the read does not, so it must stay

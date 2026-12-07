@@ -9,7 +9,7 @@ import { ACCOUNT_COPY, type AccountCopyKey, fillCopy } from "./account-copy";
 import { dashboardApiBase, readError } from "./api-base";
 import type { AuthSession } from "./auth";
 import { DashboardApiError } from "./dashboard-api";
-import { DEFAULT_REQUEST_TIMEOUT_MS, resolveSignal } from "./request-deadline";
+import { resolveSignal } from "./request-deadline";
 import type { Dataset } from "./types";
 
 type Init = {
@@ -21,18 +21,36 @@ type Init = {
 };
 
 /**
+ * How long the API may spend refreshing a listing's GitHub states before it gives up and serves
+ * the stored ones with `github_state_stale` (nemar-cli `LISTING_REFRESH_DEADLINE_MS`,
+ * backend/src/services/collaborator-reconcile.ts, epic #2910). Written out, not imported: the two
+ * repos share no package.
+ */
+export const BACKEND_LISTING_REFRESH_DEADLINE_MS = 5_000;
+
+/**
+ * The list read's deadline: the backend's refresh deadline plus as long again for the D1 reads and
+ * the round trip around it. At the plain read's 5 s, a slow GitHub made this page abort at the very
+ * moment the API was about to answer with the stored states and the stale note, so the owner saw
+ * a load error instead of the list.
+ */
+export const COLLABORATOR_LIST_TIMEOUT_MS = 10_000;
+
+/**
  * Per-operation request deadlines, exported so the difference between them is
  * a pinned contract rather than loose magic numbers.
  *
- * - `list` — a D1-backed read that SSRs `/dataset/:id/collaborators`, and the
- *   page's primary content; base deadline.
+ * - `list` — SSRs `/dataset/:id/collaborators`, the page's primary content. Not
+ *   a plain D1 read any more: before answering, the API may refresh the rows'
+ *   GitHub states for up to {@link BACKEND_LISTING_REFRESH_DEADLINE_MS}, so its
+ *   deadline is {@link COLLABORATOR_LIST_TIMEOUT_MS}.
  * - `invite` — grants repo access on the dataset's GitHub repo as well as
- *   writing the row, so it carries a third-party round-trip the read does not.
+ *   writing the row, so it carries a third-party round-trip of its own.
  *   It is a user-initiated click with a spinner, so a longer wait degrades one
  *   form rather than the whole render.
  */
 export const COLLABORATOR_TIMEOUTS_MS = {
-  list: DEFAULT_REQUEST_TIMEOUT_MS,
+  list: COLLABORATOR_LIST_TIMEOUT_MS,
   invite: 15_000,
 } as const;
 
