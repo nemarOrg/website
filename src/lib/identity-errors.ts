@@ -30,26 +30,36 @@ export type IdentityConflictCode =
   | "email_in_use"
   | "github_in_use";
 
-const ORCID_IN_USE_MESSAGE =
-  "That ORCID iD already belongs to a NEMAR account. Sign in to that account instead; if you want the iD on a different account, unlink it there first in Settings.";
+/** nemar-cli's `IDENTITY_SETTINGS_URL`, written out in the sentences below. */
+const SETTINGS_URL = "https://nemar.org/settings";
 
 /**
- * One sentence per code, each naming the self-service fix on the account
- * that already exists (sign in to it, or change/unlink the colliding
- * identifier from Settings) -- the same remedy the backend's contract
- * documents, never a different one invented here.
+ * nemar-cli's `ORCID_HELD_MESSAGE` (#2691, ADR 0170): one sentence for both
+ * ORCID codes. It used to say "sign in to that account", which was a loop for
+ * the holder with no ORCID sign-in record: ORCID is the only way in, and it
+ * landed on this refusal. It now names the recovery route first (sign in with
+ * ORCID, which signs in or offers the code on /auth/orcid/claim), then the key
+ * holder's command, then support.
+ */
+const ORCID_HELD_MESSAGE =
+  "That ORCID iD already belongs to a NEMAR account. If that account is yours, sign out and sign in with ORCID: NEMAR signs you in to it, or sends a code to that account's address on record to finish linking the iD. On a machine where that account still has an API key, 'nemar auth profile orcid link' also works. To use the iD on a different account, unlink it there first. Otherwise, write to support@nemar.org.";
+
+/**
+ * One sentence per code, transcribed string for string from nemar-cli
+ * `shared/contract/identity.ts` (`IDENTITY_CONFLICT_MESSAGES`, epic #2910 at
+ * d60448961). None tells a person to "sign in to that account": the refusal is
+ * often shown to someone who cannot (#2691). Where no self-service fix exists
+ * the sentence names the support address.
  */
 export const IDENTITY_CONFLICT_MESSAGES: Readonly<Record<IdentityConflictCode, string>> =
   Object.freeze({
-    orcid_in_use: ORCID_IN_USE_MESSAGE,
+    orcid_in_use: ORCID_HELD_MESSAGE,
     // Deprecated alias -- same case, same message. See module comment.
-    orcid_already_linked: ORCID_IN_USE_MESSAGE,
-    orcid_linked_other:
-      "That ORCID iD is linked to a different NEMAR account. Unlink it there first in Settings, then link it here.",
+    orcid_already_linked: ORCID_HELD_MESSAGE,
+    orcid_linked_other: `That ORCID iD is linked to a different NEMAR account. Unlink it there first (Settings, ${SETTINGS_URL}), then link it here.`,
     email_in_use:
-      "That email address already belongs to a NEMAR account. Sign in to that account instead, or change its address first in Settings.",
-    github_in_use:
-      "That GitHub account is already linked to a NEMAR account. Sign in to that account instead, or change its GitHub username first in Settings.",
+      "That email address already belongs to a NEMAR account. If that account is yours and you cannot sign in to it, run 'nemar auth profile orcid link' on a machine where it still has an API key, or write to support@nemar.org from that address.",
+    github_in_use: `That GitHub account is already linked to a NEMAR account. If that account is yours, change its GitHub username in its Settings first (${SETTINGS_URL}); if you cannot sign in to it, write to support@nemar.org.`,
   });
 
 /**

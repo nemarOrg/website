@@ -70,6 +70,7 @@ src/
     dataset/[id]/embed.astro          embeddable signal viewer, the only frameable route (ADR 0023)
     login.astro login/*.astro signup.astro welcome.astro    sign-in (ORCID + email code) + onboarding
     auth/orcid/{start.ts,callback.ts,complete.astro}        ORCID OAuth proxy flow
+    auth/orcid/claim.astro            recovering an existing account by the ORCID iD it lists (nemar-cli ADR 0170): a code to the address on record; logic in lib/orcid-claim.ts
     cli/authorize.astro               device-auth grant confirm/deny page (epic #1272 phase 2; app host)
     oauth/authorize.astro             sign-in page of NEMAR's OpenID Connect provider: forwards the request and the cookie to the API, then redirects, asks consent or explains a refusal (app host, never cached, not framable; ADR 0031 exempts its POST from the cross-site check)
     api/auth/**                       session-backed proxies: code, email change, profile, unlink, logout, keys
@@ -97,6 +98,7 @@ src/
     api-cache.ts                      catalog reads cached for minutes to hours, stale copies kept three days (ADR 0025)
     data-api.ts / data-base.ts        data.nemar.org client (landing/metadata/manifest/README fetch)
     auth.ts auth-dev.ts auth-proxy.ts orcid-proxy.ts   session types/helpers, dev mock session, backend proxies
+    orcid-claim.ts                    the claim page's pure logic: refusal code to `claim.*` sentence and next step, request and verify answers read, `claimNextHref` (only a same-origin path)
     dashboard-api.ts admin-api.ts collaborators-api.ts upload-client.ts   authenticated API clients
     openneuro-mirror-api.ts           the public `GET /stats/openneuro-mirror` and the admin `GET /admin/imports/held`: hand copy of nemar-cli shared/contract/publish-metrics.ts (drift-tested, test/publish-metrics-contract-drift.test.ts, strict via NEMAR_CLI_PUBLISH_METRICS_CONTRACT), guards, `loadMirrorCard` (shown, absent or failed) and the card's view model, whose shares print as the observability dashboard's `partShare` does
     decision-card.ts                  reads the API review detail's `decision_card` (nemar-cli ADR 0142) and draws it first in the approval panel; decides nothing, never prints its terminal command

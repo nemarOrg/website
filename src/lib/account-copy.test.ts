@@ -170,6 +170,59 @@ describe("compute page copy (nemar-cli epic #2021 phase E2)", () => {
   });
 });
 
+describe("collaborator and recovery copy (nemar-cli epic #2910 at d60448961)", () => {
+  /** The 26 non-`cli.` keys the epic added, each with the placeholders its consumer fills. */
+  const EXPECTED: Readonly<Record<string, readonly string[]>> = {
+    "collaborator.github.accepted": [],
+    "collaborator.github.pending": ["date"],
+    "collaborator.github.pending_undated": [],
+    "collaborator.github.expired": [],
+    "collaborator.github.absent": [],
+    "collaborator.github.unchecked": [],
+    "collaborator.github.no_handle": [],
+    "collaborator.github.stale_note": [],
+    "collaborator.invite.sent": [],
+    "collaborator.invite.resent": [],
+    "collaborator.invite.still_pending": ["date"],
+    "collaborator.invite.already_accepted": [],
+    "collaborator.invite.github_unavailable": [],
+    "collaborator.invite.github_refused": [],
+    "collaborator.invite.handle_not_found": [],
+    "collaborator.invite.handle_changed": [],
+    "collaborator.invite.no_handle": [],
+    "claim.offer": ["label"],
+    "claim.code_sent": ["label"],
+    "claim.code_incorrect": ["count"],
+    "claim.too_many": [],
+    "claim.completed": [],
+    "claim.expired": [],
+    "claim.unavailable": [],
+    "claim.ambiguous": [],
+    "claim.contact_support": [],
+  };
+
+  it("has all 26 keys, each with exactly its placeholders", () => {
+    expect(Object.keys(EXPECTED)).toHaveLength(26);
+    const table: Record<string, string> = ACCOUNT_COPY;
+    const found: Record<string, readonly string[] | "MISSING"> = {};
+    for (const key of Object.keys(EXPECTED)) {
+      found[key] = Object.hasOwn(table, key)
+        ? [...table[key].matchAll(/\{(\w+)\}/g)].map(([, name]) => name)
+        : "MISSING";
+    }
+    expect(found).toEqual(EXPECTED);
+  });
+
+  it("never carries a full address, only the masked label", () => {
+    for (const key of Object.keys(EXPECTED)) {
+      const value = (ACCOUNT_COPY as Record<string, string>)[key];
+      for (const address of value.match(/[\w.+-]+@[\w.-]+/g) ?? []) {
+        expect(address, key).toBe("support@nemar.org");
+      }
+    }
+  });
+});
+
 describe("what the copy must never say", () => {
   // The sentences these pages used to carry are the reason website#301
   // existed: `pending` stopped meaning "an admin is looking at you", and
