@@ -30,6 +30,14 @@ The release pull request from `staging` to `main` moves those entries under the 
   It adds a design-reasoning sequence, best practices from data-visualization guidance and a pre-merge checklist.
   Documentation only; no change to the site.
 
+### Changed
+
+- **The identity refusals say what a person can do** (nemar-cli `IDENTITY_CONFLICT_MESSAGES`, nemarOrg/nemar-cli#2691), on `/login`, `/auth/orcid/complete` and Settings.
+  `orcid_in_use` and its alias `orcid_already_linked` no longer send a person to sign in to an account they may not be able to reach:
+  they name signing in with ORCID (which signs in or offers the claim code), the key holder's `nemar auth profile orcid link`, unlinking, and support@nemar.org.
+  `orcid_linked_other` and `github_in_use` name the Settings address, and `email_in_use` names the CLI command and support.
+  The five sentences are now nemar-cli's, word for word.
+
 ### Fixed
 
 - **Readable numbers on quality-view drawings** (nemar-cli ADR 0134 views).
