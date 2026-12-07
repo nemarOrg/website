@@ -89,6 +89,54 @@ describe("claimRefusalView", () => {
     });
   });
 
+  describe("once a code was sent on this page", () => {
+    // The API keeps the earlier code live on a limit, a failed send and anything the page cannot
+    // read (a new code retires the old ones only once it is sent), so the code form and its
+    // resend button stay.
+    const sent = { codeSent: true };
+
+    it.each([
+      ["claim_too_many", refusal("claim_too_many"), ACCOUNT_COPY["claim.too_many"]],
+      ["claim_send_failed", refusal("claim_send_failed"), ACCOUNT_COPY["claim.contact_support"]],
+      [
+        "a 502 from the proxy",
+        { error: "upstream_unreachable" },
+        ACCOUNT_COPY["claim.contact_support"],
+      ],
+      ["a 500 from verify", { error: "Claim failed" }, ACCOUNT_COPY["claim.contact_support"]],
+      ["an unreadable body", undefined, ACCOUNT_COPY["claim.contact_support"]],
+    ])("keeps the code form after %s", (_name, body, sentence) => {
+      const view = claimRefusalView(body, sent);
+      expect(view.sentence).toBe(sentence);
+      expect(view.step).toBe("retry_code");
+    });
+
+    it("still offers a new code when the last guess spent the code", () => {
+      expect(claimRefusalView(refusal("code_incorrect", { attempts_left: 0 }), sent).step).toBe(
+        "request_again",
+      );
+    });
+
+    it.each([
+      ["claim_expired", "start_over"],
+      ["orcid_pending_expired", "start_over"],
+      ["claim_locked", "stop"],
+      ["orcid_claim_unavailable", "stop"],
+      ["orcid_claim_ambiguous", "stop"],
+      ["orcid_in_use", "stop"],
+    ])("still ends the claim on %s", (code, step) => {
+      expect(claimRefusalView(refusal(code), sent).step).toBe(step);
+    });
+  });
+
+  it.each([
+    ["claim_too_many", refusal("claim_too_many")],
+    ["claim_send_failed", refusal("claim_send_failed")],
+    ["an unknown refusal", { error: "Claim failed" }],
+  ])("offers the send button again after %s when nothing was sent yet", (_name, body) => {
+    expect(claimRefusalView(body, { codeSent: false }).step).toBe("request_again");
+  });
+
   it("never shows the API's message in place of the code's sentence", () => {
     for (const code of CLAIM_REFUSAL_CODES) {
       const view = claimRefusalView(refusal(code, { attempts_left: 1 }));

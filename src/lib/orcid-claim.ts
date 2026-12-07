@@ -44,9 +44,10 @@ export type ClaimRefusalCode = (typeof CLAIM_REFUSAL_CODES)[number];
 
 /**
  * The `claim.*` sentence for each refusal that has one; `orcid_in_use` reads the identity one.
- * The same table as nemar-cli's `ACCOUNT_CLAIM_COPY_KEYS`.
+ * The same table as nemar-cli's `ACCOUNT_CLAIM_COPY_KEYS`, which `test/identity-contract-drift.test.ts`
+ * holds it to.
  */
-const CLAIM_REFUSAL_COPY: Readonly<
+export const CLAIM_REFUSAL_COPY: Readonly<
   Record<Exclude<ClaimRefusalCode, "orcid_in_use">, AccountCopyKey>
 > = {
   orcid_claim_ambiguous: "claim.ambiguous",
@@ -62,8 +63,8 @@ const CLAIM_REFUSAL_COPY: Readonly<
 /**
  * What the page offers after a refusal:
  *
- * - `retry_code`: the code form stays; the person types again.
- * - `request_again`: the send button comes back (the code is spent, or nothing was sent).
+ * - `retry_code`: the code form stays, with its "send a new code" button; the person types again.
+ * - `request_again`: the send button comes back (the code is spent, or nothing was sent yet).
  * - `start_over`: the claim cannot be finished; sign in with ORCID again.
  * - `stop`: nothing on this page can help; the sentence names support.
  */
@@ -82,7 +83,8 @@ const STEP: Readonly<Record<ClaimRefusalCode, ClaimNextStep>> = {
   claim_expired: "start_over",
   // Overwritten below by attempts_left.
   code_incorrect: "retry_code",
-  // Limits and a failed send leave the claim open: the button can be pressed again later.
+  // Limits and a failed send leave the claim open: the button can be pressed again later. Once a
+  // code was sent, the earlier code is still live, so the code form stays (`keepsEarlierCode`).
   claim_too_many: "request_again",
   claim_send_failed: "request_again",
   // Each of these sentences names support, and no click here changes the answer.
@@ -100,21 +102,41 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** What the page knows about its own session when a refusal arrives. */
+export interface ClaimPageState {
+  /** A code was sent earlier on this page (a request answered `code_sent: true`). */
+  readonly codeSent: boolean;
+}
+
+/**
+ * The step for a refusal that leaves the claim open but says nothing about the code already sent:
+ * a limit (`claim_too_many`), a failed send (`claim_send_failed`), or anything the page cannot
+ * read (a proxy 502, a 500 from verify). The API keeps an earlier code live in each of those
+ * cases (a new code retires the old ones only once it is sent), so a page that already sent one
+ * keeps the code form and its resend button; a page that has not offers the send button again.
+ */
+function keepsEarlierCode(state: ClaimPageState): ClaimNextStep {
+  return state.codeSent ? "retry_code" : "request_again";
+}
+
 /**
  * The view of a refused call: the sentence for its `error`, and what the page offers next.
  *
  * `code_incorrect` fills `{count}` from `attempts_left` (an integer from 0); at 0 the code is spent
  * and the page offers a new one. A body that is not a refusal this contract declares (a proxy
- * error, `Origin not allowed`, an unreadable body) gets `claim.contact_support` and the send
- * button back, because the page cannot tell what happened.
+ * error, `Origin not allowed`, an unreadable body) gets `claim.contact_support`, because the page
+ * cannot tell what happened; see {@link keepsEarlierCode} for what stays on screen.
  */
-export function claimRefusalView(body: unknown): ClaimRefusalView {
+export function claimRefusalView(
+  body: unknown,
+  state: ClaimPageState = { codeSent: false },
+): ClaimRefusalView {
   const code = isRecord(body) ? body.error : undefined;
   if (!isRefusalCode(code)) {
     return {
       code: "unknown",
       sentence: ACCOUNT_COPY["claim.contact_support"],
-      step: "request_again",
+      step: keepsEarlierCode(state),
     };
   }
   if (code === "orcid_in_use") {
@@ -127,7 +149,7 @@ export function claimRefusalView(body: unknown): ClaimRefusalView {
       return {
         code,
         sentence: ACCOUNT_COPY["claim.contact_support"],
-        step: "request_again",
+        step: keepsEarlierCode(state),
       };
     }
     return {
@@ -136,7 +158,11 @@ export function claimRefusalView(body: unknown): ClaimRefusalView {
       step: left > 0 ? "retry_code" : "request_again",
     };
   }
-  return { code, sentence: ACCOUNT_COPY[CLAIM_REFUSAL_COPY[code]], step: STEP[code] };
+  const step =
+    code === "claim_too_many" || code === "claim_send_failed"
+      ? keepsEarlierCode(state)
+      : STEP[code];
+  return { code, sentence: ACCOUNT_COPY[CLAIM_REFUSAL_COPY[code]], step };
 }
 
 /**

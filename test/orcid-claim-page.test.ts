@@ -42,7 +42,7 @@ describe("the claim page", () => {
   });
 
   it("decides every refusal through claimRefusalView", () => {
-    expect(claim).toContain("claimRefusalView(body)");
+    expect(claim).toContain("claimRefusalView(body, { codeSent })");
     expect(claim).not.toContain("ACCOUNT_COPY[");
     expect(claim).not.toMatch(/\.message\b/);
   });
@@ -51,6 +51,41 @@ describe("the claim page", () => {
     expect(claim).toContain("location.assign(claimNextHref(verified.next, location.origin))");
     expect(claim).not.toMatch(/location\.href\s*=/);
     expect(claim.match(/location\.assign\(/g)).toHaveLength(1);
+  });
+
+  it("tells the refusal view whether a code was sent on this page", () => {
+    expect(claim).toContain("claimRefusalView(body, { codeSent })");
+    expect(claim).toMatch(/codeSent = true;\s*sentEl\.textContent = view\.sentence/);
+  });
+
+  it("keeps both status regions rendered and outside every hidden container", () => {
+    const markup = claim.slice(0, claim.indexOf("<style>"));
+    const form = markup.slice(markup.indexOf("<form"), markup.indexOf("</form>"));
+    for (const region of ["data-claim-sent", "data-claim-done"]) {
+      const tag = markup.match(new RegExp(`<p[^>]*${region}[^>]*>`))?.[0] ?? "";
+      expect(tag, region).toContain('role="status"');
+      expect(tag, region).not.toContain("hidden");
+      expect(form, region).not.toContain(region);
+    }
+    // Both sit in the panel's header, which nothing ever hides.
+    const header = markup.slice(
+      markup.indexOf('<header class="claim__head"'),
+      markup.indexOf("</header>"),
+    );
+    expect(header.slice(0, header.indexOf(">"))).not.toContain("hidden");
+    expect(header).toContain("data-claim-sent");
+    expect(header).toContain("data-claim-done");
+    expect(claim).not.toMatch(/(sentEl|doneEl)\.hidden/);
+  });
+
+  it("describes the code field by the sent status, and by the error on a wrong code", () => {
+    expect(claim).toContain('aria-describedby="claim-sent"');
+    expect(claim).toContain('id="claim-sent"');
+    expect(claim).toContain('id="claim-error"');
+    expect(claim).toContain('markCode(view.code === "code_incorrect")');
+    expect(claim).toContain('codeEl.setAttribute("aria-invalid", "true")');
+    expect(claim).toContain('codeEl.setAttribute("aria-describedby", `${SENT_ID} ${ERROR_ID}`)');
+    expect(claim).toContain('codeEl.removeAttribute("aria-invalid")');
   });
 
   it("writes sentences as text, never markup", () => {

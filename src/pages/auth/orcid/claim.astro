@@ -43,6 +43,10 @@ const offer = claimOfferSentence();
         </span>
         <h1 class="claim__title">Link your ORCID iD</h1>
         <p class="claim__lede" data-claim-offer>{offer}</p>
+        {/* Live regions stay rendered and outside every hidden container, so a screen reader is
+            already watching them when their text is set: what was sent, and the claim's end. */}
+        <p class="claim__status" role="status" id="claim-sent" data-claim-sent></p>
+        <p class="claim__status" role="status" data-claim-done></p>
       </header>
 
       <div class="claim__send" data-claim-send-panel>
@@ -50,7 +54,6 @@ const offer = claimOfferSentence();
       </div>
 
       <form class="claim__form" data-claim-code-form hidden>
-        <p class="claim__status" role="status" data-claim-sent></p>
         <label class="field">
           <span class="field__label">Code</span>
           <input
@@ -63,6 +66,7 @@ const offer = claimOfferSentence();
             maxlength="6"
             required
             spellcheck="false"
+            aria-describedby="claim-sent"
             data-claim-code
           />
         </label>
@@ -73,8 +77,7 @@ const offer = claimOfferSentence();
       <p class="claim__note" data-claim-skipped hidden>
         This is not the production site, so no code is sent to this address.
       </p>
-      <p class="claim__status" role="status" data-claim-done hidden></p>
-      <p class="claim__error" role="alert" data-claim-error hidden></p>
+      <p class="claim__error" role="alert" id="claim-error" data-claim-error hidden></p>
       <p class="claim__restart" data-claim-restart hidden>
         <a href={startOverHref}>Sign in with ORCID again</a>
       </p>
@@ -195,9 +198,12 @@ const offer = claimOfferSentence();
     cursor: progress;
   }
   .claim__status {
-    margin: 0;
+    margin: var(--space-3) 0 0;
     color: var(--color-fg);
     line-height: var(--lh-normal);
+  }
+  .claim__status:empty {
+    margin: 0;
   }
   .claim__note {
     margin: 0;
@@ -246,6 +252,9 @@ const offer = claimOfferSentence();
   const errorEl = document.querySelector<HTMLElement>("[data-claim-error]");
   const restartEl = document.querySelector<HTMLElement>("[data-claim-restart]");
 
+  // The code field's description: what was sent, and the error while a wrong code is shown.
+  const SENT_ID = "claim-sent";
+  const ERROR_ID = "claim-error";
   const NETWORK_ERROR = "Network error. Check your connection and try again.";
   const CODE_SHAPE = "The code is six digits.";
 
@@ -265,13 +274,25 @@ const offer = claimOfferSentence();
   ) {
     // Every sentence goes in as text: none of them is markup, and the masked address came from a
     // server answer.
+    // A code was sent on this page: refusals that leave that code live keep its form on screen.
+    let codeSent = false;
     const showError = (sentence: string): void => {
       errorEl.textContent = sentence;
       errorEl.hidden = false;
     };
+    const markCode = (invalid: boolean): void => {
+      if (invalid) {
+        codeEl.setAttribute("aria-invalid", "true");
+        codeEl.setAttribute("aria-describedby", `${SENT_ID} ${ERROR_ID}`);
+      } else {
+        codeEl.removeAttribute("aria-invalid");
+        codeEl.setAttribute("aria-describedby", SENT_ID);
+      }
+    };
     const clearError = (): void => {
       errorEl.textContent = "";
       errorEl.hidden = true;
+      markCode(false);
     };
     const setBusy = (busy: boolean): void => {
       sendEl.disabled = busy;
@@ -280,6 +301,7 @@ const offer = claimOfferSentence();
     };
     const apply = (step: ClaimNextStep): void => {
       if (step === "retry_code") {
+        sendPanel.hidden = true;
         codeForm.hidden = false;
         codeEl.focus();
         return;
@@ -302,8 +324,9 @@ const offer = claimOfferSentence();
       }
     };
     const refuse = (body: unknown): void => {
-      const view = claimRefusalView(body);
+      const view = claimRefusalView(body, { codeSent });
       showError(view.sentence);
+      markCode(view.code === "code_incorrect");
       apply(view.step);
     };
 
@@ -325,6 +348,7 @@ const offer = claimOfferSentence();
           sendPanel.hidden = true;
           return;
         }
+        codeSent = true;
         sentEl.textContent = view.sentence;
         sendPanel.hidden = true;
         codeForm.hidden = false;
@@ -365,7 +389,6 @@ const offer = claimOfferSentence();
         }
         codeForm.hidden = true;
         doneEl.textContent = CLAIM_COMPLETED_SENTENCE;
-        doneEl.hidden = false;
         // Only a same-origin path, made absolute on this origin; anything else is /dashboard.
         location.assign(claimNextHref(verified.next, location.origin));
       } catch {
