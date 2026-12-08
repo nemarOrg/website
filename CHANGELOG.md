@@ -13,6 +13,12 @@ The release pull request from `staging` to `main` moves those entries under the 
 
 ## [Unreleased]
 
+### Added
+
+- **Anonymous analytics for downloads, search, docs, and AI Mode** ([#635](https://github.com/nemarOrg/website/pull/635)).
+  Counts download dialog opens, download and Compute command copy clicks, search submissions, clicks on the six documentation links in the download and Compute dialogs, AI Mode toggles, AI overviews shown, and follow-ups opened.
+  Sends event names only, with the same fixed page path and title as page views.
+
 ## [0.2.50] - 2026-12-08
 
 ### Added

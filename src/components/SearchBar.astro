@@ -73,6 +73,7 @@ const wrapperProps = form ? {} : { action, method: "get" };
       placeholder={placeholder}
       autocomplete="off"
       form={form}
+      data-searchbar-input
     />
     {aiEndpoint && <AiModeToggle endpoint={aiEndpoint} size="md" form={form} on={aiOn} carryLinks />}
   </div>
@@ -99,6 +100,19 @@ const wrapperProps = form ? {} : { action, method: "get" };
     )
   }
 </Wrapper>
+
+<script>
+  import { isSearchSubmit } from "../lib/search-submit";
+
+  // One listener for the page, whichever form the box submits with: on /discover that is the shared
+  // filters form, which a filter, a sort and the AI toggle submit too, so the submit is judged by
+  // what caused it (src/lib/search-submit.ts). Name only, never the query.
+  document.addEventListener("submit", (event) => {
+    if (isSearchSubmit(event.submitter, document.activeElement)) {
+      window.nemarAnalytics?.track("discover_search");
+    }
+  });
+</script>
 
 <style>
   .searchbar {
