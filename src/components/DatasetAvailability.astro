@@ -1,0 +1,57 @@
+---
+import { incompleteAvailability } from "../lib/dataset-availability";
+import type { Dataset } from "../lib/types";
+
+interface Props {
+  dataset: Pick<Dataset, "availability" | "source"> | null;
+}
+
+const { dataset } = Astro.props;
+const measurement = incompleteAvailability(dataset?.availability);
+const date = measurement
+  ? new Date(measurement.measured_at).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    })
+  : null;
+const noData =
+  dataset?.source === "openneuro"
+    ? "No data is available from the source."
+    : "No data files are available.";
+const count = new Intl.NumberFormat("en-US");
+---
+
+{measurement && (
+  <section class="availability" aria-labelledby="dataset-availability-heading">
+    <h2 id="dataset-availability-heading">
+      {measurement.keys_present_share === 0 ? noData : `${measurement.percent} of data available`}
+    </h2>
+    <p>
+      {count.format(measurement.keys_total - measurement.keys_missing)} of {count.format(measurement.keys_total)} data files available
+      ({count.format(measurement.keys_missing)} missing).
+      Measured <time datetime={measurement.measured_at}>{date}</time>.
+    </p>
+  </section>
+)}
+
+<style>
+  .availability {
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-inline-start: var(--space-1) solid var(--color-warning);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-elevated);
+  }
+
+  .availability h2 {
+    margin: 0 0 var(--space-1);
+    font-size: var(--fs-lg);
+  }
+
+  .availability p {
+    margin: 0;
+    color: var(--color-fg-muted);
+  }
+</style>
