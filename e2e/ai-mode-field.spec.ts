@@ -41,7 +41,7 @@ async function open(
   page: Page,
   path: string,
   overview: Parameters<Page["route"]>[1] = (route) => route.abort(),
-  widget: { seed: boolean } = { seed: true },
+  widget: { seed: boolean | "reject" } = { seed: true },
 ) {
   await page.addInitScript((withSeed) => {
     const calls: unknown[][] = [];
@@ -53,6 +53,7 @@ async function open(
     if (withSeed) {
       host.seed = (...args: unknown[]) => {
         calls.push(["seed", ...args]);
+        if (withSeed === "reject") return Promise.reject(new Error("Seed declined"));
       };
     }
     (window as unknown as { OSAChatWidget: unknown; __widgetCalls: unknown[][] }).OSAChatWidget =
@@ -213,31 +214,31 @@ test.describe("the line under the field", () => {
   });
 });
 
-test.describe("the follow-up", () => {
-  /** An overview that names the first result the page sent, as OSA's does. */
-  const answer: Parameters<Page["route"]>[1] = (route) => {
-    const sent = route.request().postDataJSON() as { results: Array<{ id: string }> };
-    const id = sent.results[0].id;
-    return route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        summary: [
-          { text: "The closest match is " },
-          { dataset_id: id },
-          { text: " for this search." },
-        ],
-        picks: [{ id, reason: "It matches the words." }],
-        cited_ids: [id],
-        shown: 1,
-        cached: false,
-        model: "test",
-        generated_at: "2026-11-11T08:30:00Z",
-      }),
-    });
-  };
-  const PATH = "/discover?q=sleep+spindles+in+children";
+/** An overview that names the first result the page sent, as OSA's does. */
+const answer: Parameters<Page["route"]>[1] = (route) => {
+  const sent = route.request().postDataJSON() as { results: Array<{ id: string }> };
+  const id = sent.results[0].id;
+  return route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      summary: [
+        { text: "The closest match is " },
+        { dataset_id: id },
+        { text: " for this search." },
+      ],
+      picks: [{ id, reason: "It matches the words." }],
+      cited_ids: [id],
+      shown: 1,
+      cached: false,
+      model: "test",
+      generated_at: "2026-11-11T08:30:00Z",
+    }),
+  });
+};
+const PATH = "/discover?q=sleep+spindles+in+children";
 
+test.describe("the follow-up", () => {
   test("seeds the dialog with the overview and calls nothing else", async ({ page }) => {
     await open(page, PATH, answer);
     const button = page.getByRole("button", { name: "Ask a follow-up" });
@@ -262,5 +263,109 @@ test.describe("the follow-up", () => {
     await open(page, PATH, answer, { seed: false });
     await expect(page.locator(".ai-overview__summary")).toBeVisible();
     await expect(page.getByRole("button", { name: "Ask a follow-up" })).toHaveCount(0);
+  });
+});
+
+const ANALYTICS_KEY = "test:nemar-analytics";
+
+async function recordAnalytics(page: Page) {
+  await page.addInitScript((key) => {
+    // Keep this recorder when Base tries to install the real tracker. Store the calls across
+    // navigations because Discover's search and filter submissions load a new document.
+    Object.defineProperty(window, "nemarAnalytics", {
+      writable: false,
+      value: {
+        track(...args: unknown[]) {
+          const calls = JSON.parse(sessionStorage.getItem(key) ?? "[]");
+          calls.push(args);
+          sessionStorage.setItem(key, JSON.stringify(calls));
+        },
+      },
+    });
+  }, ANALYTICS_KEY);
+}
+
+function analyticsCalls(page: Page) {
+  return page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? "[]"), ANALYTICS_KEY);
+}
+
+test.describe("analytics", () => {
+  test.beforeEach(async ({ page }) => {
+    await recordAnalytics(page);
+  });
+
+  test("counts the overview once across both AI Mode toggle clicks", async ({ page }) => {
+    await open(page, PATH, answer);
+    const summary = page.locator(".ai-overview__summary");
+    const toggle = page.locator("[data-ai-toggle]");
+    await expect(summary).toBeVisible();
+    expect(await analyticsCalls(page)).toEqual([["ai_overview_shown"]]);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(summary).toBeHidden();
+    expect(await analyticsCalls(page)).toEqual([["ai_overview_shown"], ["ai_mode_off"]]);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(summary).toBeVisible();
+    expect(await analyticsCalls(page)).toEqual([
+      ["ai_overview_shown"],
+      ["ai_mode_off"],
+      ["ai_mode_on"],
+    ]);
+  });
+
+  test("counts a follow-up when the widget takes the seed", async ({ page }) => {
+    await open(page, PATH, answer);
+    const button = page.getByRole("button", { name: "Ask a follow-up" });
+    await expect(button).toBeVisible();
+    expect(await analyticsCalls(page)).toEqual([["ai_overview_shown"]]);
+    await button.click();
+    await expect
+      .poll(() => analyticsCalls(page))
+      .toEqual([["ai_overview_shown"], ["ai_follow_up"]]);
+  });
+
+  test("records no follow-up when the widget rejects the seed", async ({ page }) => {
+    await open(page, PATH, answer, { seed: "reject" });
+    await page.getByRole("button", { name: "Ask a follow-up" }).click();
+    await expect(page.locator("[data-ai-follow-up-failed]")).toContainText(
+      "The assistant could not be opened from here.",
+    );
+    expect(await analyticsCalls(page)).toEqual([["ai_overview_shown"]]);
+  });
+
+  test("counts Enter and Search but no filter, sort, or toggle as a search", async ({ page }) => {
+    await open(page, "/discover?page=2");
+    // Expose the fallback Apply button while keeping the search submit listener active.
+    const filters = page.getByRole("form", { name: "Dataset filters" });
+    await filters.evaluate((form) => form.removeAttribute("data-auto-apply"));
+    await filters.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(page).toHaveURL((url) => !url.searchParams.has("page"));
+    expect(await analyticsCalls(page)).toEqual([]);
+
+    await page.getByLabel("Sort by").selectOption("oldest");
+    await expect(page).toHaveURL((url) => url.searchParams.get("sort") === "oldest");
+    expect(await analyticsCalls(page)).toEqual([]);
+
+    await page.locator("[data-ai-toggle]").click();
+    await expect(page).toHaveURL((url) => url.searchParams.get("ai") === "0");
+    expect(await analyticsCalls(page)).toEqual([["ai_mode_off"]]);
+
+    const input = page.locator("[data-ai-field] input[type=search]");
+    await input.fill("sleep spindles");
+    await input.press("Enter");
+    await expect(page).toHaveURL((url) => url.searchParams.get("q") === "sleep spindles");
+    expect(await analyticsCalls(page)).toEqual([["ai_mode_off"], ["discover_search"]]);
+
+    await input.fill("alpha rhythm");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page).toHaveURL((url) => url.searchParams.get("q") === "alpha rhythm");
+    expect(await analyticsCalls(page)).toEqual([
+      ["ai_mode_off"],
+      ["discover_search"],
+      ["discover_search"],
+    ]);
   });
 });
