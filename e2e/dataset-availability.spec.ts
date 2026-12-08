@@ -31,9 +31,11 @@ for (const width of [390, 1280]) {
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/discover");
 
-      const card = page.getByRole("link", { name: `Open ${catalog.name}`, exact: true });
+      const card = page.getByRole("link", {
+        name: `Open ${catalog.name}, 29% of data available`,
+        exact: true,
+      });
       await expect(card.getByText("29% available", { exact: true })).toBeVisible();
-      await expect(card).toHaveAccessibleDescription("29% available");
       await card.focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/dataset/${catalog.dataset_id}$`));

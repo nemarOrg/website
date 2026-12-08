@@ -10,7 +10,7 @@ import { nodeFs, repoPath } from "./node";
 const partial = { ...availabilityFixture, source: "import_check" } satisfies Measurement;
 const complete = { ...partial, keys_present_share: 1, keys_missing: 0 };
 
-async function renderPanel(availability?: Measurement, source = "openneuro") {
+async function renderPanel(availability?: Partial<Measurement>, source = "openneuro") {
   const container = await AstroContainer.create();
   return container.renderToString(DatasetAvailability, {
     props: { dataset: { availability, source } },
@@ -49,6 +49,26 @@ describe("dataset availability panel", () => {
     const html = await renderPanel({ ...partial, keys_present_share: 0.001, keys_missing: 999 });
     expect(html).toContain("0% of data available");
     expect(html).toContain("1 of 1,000 data files available");
+  });
+
+  it("uses the counts for the no-data heading when the share disagrees", async () => {
+    const html = await renderPanel({ ...partial, keys_missing: partial.keys_total });
+    expect(html).toContain("No data is available from the source.");
+    expect(html).toContain("0 of 1,000 data files available");
+  });
+
+  const { keys_missing: _missing, ...withoutMissing } = partial;
+  it.each([
+    ["missing count absent", withoutMissing],
+    ["invalid date", { ...partial, measured_at: "garbage" }],
+    ["empty record", {}],
+    ["nonfinite share", { ...partial, keys_present_share: Number.NaN }],
+    ["nonfinite missing count", { ...partial, keys_missing: Number.NaN }],
+    ["nonfinite total", { ...partial, keys_total: Number.POSITIVE_INFINITY }],
+    ["negative missing count", { ...partial, keys_missing: -1 }],
+    ["missing count above total", { ...partial, keys_missing: partial.keys_total + 1 }],
+  ])("renders nothing for %s", async (_case, availability) => {
+    expect((await renderPanel(availability)).trim()).toBe("");
   });
 
   it("renders nothing when unmeasured", async () => {
@@ -101,9 +121,12 @@ describe("catalog availability badge", () => {
     });
     if (label) {
       expect(html).toContain(`>${label}</span>`);
-      expect(html).toContain(`aria-description="${label}"`);
+      expect(html).toContain(
+        `aria-label="Open ${datasets[0].name}, ${label.replace(" available", " of data available")}"`,
+      );
     } else {
       expect(html).not.toMatch(/\d+% available/);
+      expect(html).toContain(`aria-label="Open ${datasets[0].name}"`);
     }
   });
 });

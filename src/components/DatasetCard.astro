@@ -35,6 +35,9 @@ const detailHref = `/dataset/${encodeURIComponent(dataset.dataset_id)}`;
 const zarr = zarrTag(dataset);
 const measurement = incompleteAvailability(dataset.availability);
 const availabilityLabel = measurement ? `${measurement.percent} available` : undefined;
+const cardLabel = measurement
+  ? `Open ${dataset.name}, ${measurement.percent} of data available`
+  : `Open ${dataset.name}`;
 
 interface Fact {
   label: string;
@@ -84,7 +87,7 @@ if (updated) {
 ---
 
 <article class="ds-card">
-  <a class="ds-card__link" href={detailHref} aria-label={`Open ${dataset.name}`} aria-description={availabilityLabel}>
+  <a class="ds-card__link" href={detailHref} aria-label={cardLabel}>
     <header class="ds-card__head">
       <div class="ds-card__title-block">
         <span class="ds-card__id">{dataset.dataset_id}</span>

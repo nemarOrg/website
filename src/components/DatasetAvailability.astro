@@ -26,7 +26,7 @@ const count = new Intl.NumberFormat("en-US");
 {measurement && (
   <section class="availability" aria-labelledby="dataset-availability-heading">
     <h2 id="dataset-availability-heading">
-      {measurement.keys_present_share === 0 ? noData : `${measurement.percent} of data available`}
+      {measurement.keys_missing === measurement.keys_total ? noData : `${measurement.percent} of data available`}
     </h2>
     <p>
       {count.format(measurement.keys_total - measurement.keys_missing)} of {count.format(measurement.keys_total)} data files available
