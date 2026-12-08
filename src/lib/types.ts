@@ -3,6 +3,16 @@
  * GET /datasets in nemarOrg/nemar-cli backend/src/routes/datasets.ts.
  */
 
+/** Published measurement of distinct annexed data keys (nemar-cli#2998, ADR 0164). */
+export interface DatasetAvailability {
+  keys_present_share: number;
+  keys_missing: number;
+  keys_total: number;
+  /** ISO 8601 UTC instant. */
+  measured_at: string;
+  source: "import_check" | "content_recovery";
+}
+
 export interface Dataset {
   dataset_id: string;
   id: string;
@@ -43,6 +53,8 @@ export interface Dataset {
   file_size: number;
   file_size_formatted: string;
   latest_version: string | null;
+  /** Absent if unmeasured, including on older backends. */
+  availability?: DatasetAvailability;
   /**
    * EEG channel count, derived during enrichment (measured `channels.tsv` EEG
    * count, with the `*_eeg.json` `EEGChannelCount` sidecar as fallback);

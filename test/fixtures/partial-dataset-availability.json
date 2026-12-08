@@ -1,0 +1,7 @@
+{
+  "keys_present_share": 0.299,
+  "keys_missing": 701,
+  "keys_total": 1000,
+  "measured_at": "2026-12-08T00:15:00Z",
+  "source": "import_check"
+}

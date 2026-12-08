@@ -1,6 +1,7 @@
 ---
 import ActionBar from "../../components/ActionBar.astro";
 import BidsTree from "../../components/BidsTree.astro";
+import DatasetAvailability from "../../components/DatasetAvailability.astro";
 import DatasetTabs from "../../components/DatasetTabs.astro";
 import DetailRail from "../../components/DetailRail.astro";
 import EegViewerDialog from "../../components/EegViewerDialog.astro";
@@ -396,6 +397,7 @@ Astro.response.headers.set(
         )}
         {!unpublished && (
           <>
+            <DatasetAvailability dataset={catalogRow} />
             <Readme
               defer
               datasetId={id}
