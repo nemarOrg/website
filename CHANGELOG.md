@@ -42,8 +42,6 @@ The release pull request from `staging` to `main` moves those entries under the 
 
 ## [0.2.49] - 2026-12-05
 
-The 0.2.48 and 0.2.49 release pull requests left these entries under Unreleased; they shipped in those releases.
-
 ### Added
 
 - **Rules for data displays** (`.rules/ui-data-display.md`), linked from `AGENTS.md` and `.rules/design-language.md`.
@@ -51,6 +49,8 @@ The 0.2.48 and 0.2.49 release pull requests left these entries under Unreleased;
   augment the existing surfaces, one level per surface, human names and units declared once, typography, restraint, balance, chart keys, honest empty states with coverage, interaction patterns, accessibility and theming, and drawing from data.
   It adds a design-reasoning sequence, best practices from data-visualization guidance and a pre-merge checklist.
   Documentation only; no change to the site.
+
+## [0.2.48] - 2026-11-27
 
 ### Fixed
 
