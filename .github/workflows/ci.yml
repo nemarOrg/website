@@ -169,16 +169,27 @@ jobs:
       # shared/contract/publish-metrics.ts (the OpenNeuro mirror status card's public statistics and
       # the admin held-import list; nemar-cli#2718). Same `dev` pairing and strict: red until
       # nemarOrg/nemar-cli epic #2713 reaches dev; nemar-cli dev merges first, website staging second.
+      # test/identity-contract-drift.test.ts is a SEVENTEENTH, against shared/contract/identity.ts
+      # (IDENTITY_CONFLICT_MESSAGES, which src/lib/identity-errors.ts carries string for string) and
+      # shared/contract/account-claim.ts (the claim routes' refusal codes and their claim.* keys, which
+      # the /auth/orcid/claim page branches on). Same `dev` pairing and strict: red until
+      # nemarOrg/nemar-cli epic #2910 reaches dev; nemar-cli dev merges first, website staging second.
+      # test/collaborator-reconcile-drift.test.ts is an EIGHTEENTH, against
+      # backend/src/services/collaborator-reconcile.ts: its LISTING_REFRESH_DEADLINE_MS is the copy
+      # src/lib/collaborators-api.ts sets the collaborator list's deadline from. Same `dev` pairing
+      # and strict: red until epic #2910 reaches dev.
       - uses: actions/checkout@v4
         with:
           repository: nemarOrg/nemar-cli
           path: nemar-cli-contract
           sparse-checkout: |
+            /backend/src/services/collaborator-reconcile.ts
             /backend/src/services/mail-links.ts
             /shared/compute-access-state.ts
             /shared/compute-naming.ts
             /shared/compute-recipes.ts
             /shared/compute-state.ts
+            /shared/contract/account-claim.ts
             /shared/contract/account-copy.ts
             /shared/contract/compute-access.ts
             /shared/contract/compute-admin.ts
@@ -191,6 +202,7 @@ jobs:
             /shared/contract/compute-user.ts
             /shared/contract/compute.ts
             /shared/contract/docs-auth.ts
+            /shared/contract/identity.ts
             /shared/contract/mail-admin.ts
             /shared/contract/mail-categories.ts
             /shared/contract/neuroschema/views/SHA256SUMS.json
@@ -209,7 +221,9 @@ jobs:
       - name: Vitest
         run: bun run test
         env:
+          NEMAR_CLI_ACCOUNT_CLAIM_CONTRACT: nemar-cli-contract/shared/contract/account-claim.ts
           NEMAR_CLI_ACCOUNT_COPY: nemar-cli-contract/shared/contract/account-copy.ts
+          NEMAR_CLI_COLLABORATOR_RECONCILE: nemar-cli-contract/backend/src/services/collaborator-reconcile.ts
           NEMAR_CLI_COMPUTE_ACCESS_CONTRACT: nemar-cli-contract/shared/contract/compute-terms.ts
           NEMAR_CLI_COMPUTE_CONTRACT: nemar-cli-contract/shared/contract/compute.ts
           NEMAR_CLI_COMPUTE_RESPONSES_CONTRACT: nemar-cli-contract/shared/contract/compute-responses.ts
@@ -218,6 +232,7 @@ jobs:
           NEMAR_CLI_COMPUTE_USER_CONTRACT: nemar-cli-contract/shared/contract/compute-user.ts
           NEMAR_CLI_COMPUTE_ADMIN_CONTRACT: nemar-cli-contract/shared/contract/compute-admin.ts
           NEMAR_CLI_DOCS_CONTRACT: nemar-cli-contract/shared/contract/docs-auth.ts
+          NEMAR_CLI_IDENTITY_CONTRACT: nemar-cli-contract/shared/contract/identity.ts
           NEMAR_CLI_MAIL_ADMIN_CONTRACT: nemar-cli-contract/shared/contract/mail-admin.ts
           NEMAR_CLI_MAIL_CATEGORIES: nemar-cli-contract/shared/contract/mail-categories.ts
           NEMAR_CLI_MAIL_LINKS: nemar-cli-contract/backend/src/services/mail-links.ts

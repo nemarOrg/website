@@ -25,10 +25,25 @@ describe("identityConflictMessage", () => {
     );
   });
 
-  it("every message names the self-service fix in Settings", () => {
-    for (const message of Object.values(IDENTITY_CONFLICT_MESSAGES)) {
-      expect(message).toMatch(/settings|sign in/i);
+  it("no message sends a person to sign in to an account they cannot reach", () => {
+    // nemar-cli #2691: the holder of an iD with no ORCID sign-in record has no way to "sign in to
+    // that account", so that advice was a loop. nemar-cli's account-copy parity test holds its
+    // own table to the same rule.
+    for (const [code, message] of Object.entries(IDENTITY_CONFLICT_MESSAGES)) {
+      expect(message, code).not.toMatch(/sign in to that account/i);
     }
+  });
+
+  it("every message names a fix: Settings, the ORCID sign-in, or support", () => {
+    for (const [code, message] of Object.entries(IDENTITY_CONFLICT_MESSAGES)) {
+      expect(message, code).toMatch(/settings|sign in with ORCID|support@nemar\.org/i);
+    }
+  });
+
+  it("names the recovery route for an iD another account holds", () => {
+    // ADR 0170: signing in with ORCID either signs the person in or offers the claim code.
+    expect(IDENTITY_CONFLICT_MESSAGES.orcid_in_use).toContain("sign out and sign in with ORCID");
+    expect(IDENTITY_CONFLICT_MESSAGES.orcid_in_use).toContain("support@nemar.org");
   });
 
   it("degrades to undefined for an unknown code", () => {

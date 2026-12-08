@@ -7,6 +7,7 @@ import { isMissing } from "../../../lib/api-cache";
 import { getSession } from "../../../lib/auth";
 import {
   type Collaborator,
+  collaboratorStaleNote,
   isCollaboratorManager,
   listCollaborators,
 } from "../../../lib/collaborators-api";
@@ -24,6 +25,7 @@ const cookieHeader = Astro.request.headers.get("cookie") ?? undefined;
 
 let dataset: Dataset | null = null;
 let collaborators: readonly Collaborator[] = [];
+let staleNote: string | null = null;
 let loadError: string | null = null;
 // The catalog could not be read (the API is limited or slow). Not the same as a
 // dataset that is not there: the owner is told to try again.
@@ -53,6 +55,7 @@ if (!unavailable) {
   try {
     const result = await listCollaborators(datasetId, { cookieHeader });
     collaborators = result.collaborators;
+    staleNote = collaboratorStaleNote(result);
   } catch (err) {
     // 403 or 404 from the backend → render the surface as not-found (don't
     // leak the existence of a collaborators page to outsiders). Log the
@@ -120,7 +123,11 @@ if (unavailable) {
       </p>
     )}
 
-    <CollaboratorList collaborators={collaborators} ownerUsername={ownerUsername} />
+    <CollaboratorList
+      collaborators={collaborators}
+      ownerUsername={ownerUsername}
+      staleNote={staleNote}
+    />
 
     {canManage && (
       <p class="collab-footer-note">

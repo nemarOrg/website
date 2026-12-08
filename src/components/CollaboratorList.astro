@@ -1,13 +1,15 @@
 ---
-import type { Collaborator } from "../lib/collaborators-api";
+import { type Collaborator, collaboratorGithubLabel } from "../lib/collaborators-api";
 import { formatRelativeTime } from "../lib/format";
 
 interface Props {
   collaborators: readonly Collaborator[];
   ownerUsername: string;
+  /** `collaborator.github.stale_note` when GitHub could not be read for this listing, else null. */
+  staleNote?: string | null;
 }
 
-const { collaborators, ownerUsername } = Astro.props;
+const { collaborators, ownerUsername, staleNote = null } = Astro.props;
 ---
 
 <table class="collab-list">
@@ -17,6 +19,7 @@ const { collaborators, ownerUsername } = Astro.props;
       <th scope="col">Access</th>
       <th scope="col">Added</th>
       <th scope="col">Invited by</th>
+      <th scope="col">On GitHub</th>
     </tr>
   </thead>
   <tbody>
@@ -27,27 +30,36 @@ const { collaborators, ownerUsername } = Astro.props;
       <td>Owner</td>
       <td>—</td>
       <td>—</td>
+      <td>—</td>
     </tr>
     {collaborators.length === 0 ? (
       <tr class="collab-list__row collab-list__row--empty">
-        <td colspan="4">No collaborators yet. Invite someone with the form above.</td>
+        <td colspan="5">No collaborators yet. Invite someone with the form above.</td>
       </tr>
     ) : (
       collaborators.map((c) => (
         <tr class="collab-list__row">
           <td>
-            <a href={`https://github.com/${c.github_username}`} rel="external noopener">
-              {c.username}
-            </a>
+            {c.github_username ? (
+              <a href={`https://github.com/${c.github_username}`} rel="external noopener">
+                {c.username}
+              </a>
+            ) : (
+              c.username
+            )}
           </td>
           <td>{c.access_type === "invited" ? "Collaborator" : "Requested access"}</td>
           <td>{formatRelativeTime(c.granted_at) || "—"}</td>
-          <td>{c.granted_by_username}</td>
+          <td>{c.granted_by_username ?? "—"}</td>
+          <td class="collab-list__github">
+            {collaboratorGithubLabel(c) ?? "—"}
+          </td>
         </tr>
       ))
     )}
   </tbody>
 </table>
+{staleNote && <p class="collab-list__stale" role="status">{staleNote}</p>}
 
 <style>
   .collab-list {
@@ -77,6 +89,14 @@ const { collaborators, ownerUsername } = Astro.props;
     text-align: center;
     color: var(--color-fg-subtle);
     padding-block: var(--space-5);
+  }
+  .collab-list__github {
+    color: var(--color-fg-muted);
+  }
+  .collab-list__stale {
+    margin: var(--space-2) 0 0;
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-sm);
   }
   .collab-list a {
     color: var(--color-link);
