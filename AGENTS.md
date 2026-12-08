@@ -70,6 +70,7 @@ src/
     dataset/[id]/embed.astro          embeddable signal viewer, the only frameable route (ADR 0023)
     login.astro login/*.astro signup.astro welcome.astro    sign-in (ORCID + email code) + onboarding
     auth/orcid/{start.ts,callback.ts,complete.astro}        ORCID OAuth proxy flow
+    auth/orcid/claim.astro            recovering an existing account by the ORCID iD it lists (nemar-cli ADR 0170): a code to the address on record; logic in lib/orcid-claim.ts
     cli/authorize.astro               device-auth grant confirm/deny page (epic #1272 phase 2; app host)
     oauth/authorize.astro             sign-in page of NEMAR's OpenID Connect provider: forwards the request and the cookie to the API, then redirects, asks consent or explains a refusal (app host, never cached, not framable; ADR 0031 exempts its POST from the cross-site check)
     api/auth/**                       session-backed proxies: code, email change, profile, unlink, logout, keys
@@ -88,6 +89,8 @@ src/
     og/** robots.txt.ts 404.astro
   components/                         all .astro components; scoped <style> per file
     EegViewerNav.astro                subject/task/prev/next markup shared by the viewer dialog and the embed
+    OpenNeuroMirrorCard.astro         the landing page's OpenNeuro mirror status card (nemar-cli#2718): share public within the target, median time to publish, mirrors complete, each with its coverage, and a link to the observability dashboard; not rendered when the route answers 404 or the read failed (a failure shortens the landing cache, lib/landing-cache.ts); unknown is "unknown", never 0
+    admin/HeldImportsSection.astro    the held mirror publication requests on /admin/imports (cause, the server's word behind it, hours held); "not yet available" on a 404, an error line on any other failure
     quality/DatasetQualitySummary.astro   the dataset quality summary in DatasetTabs' Data quality tab (W5), drawn on the server from metadata.json's `extensions.dataQuality` by `quality-views/dataset-summary.ts` (checked whole, or one sentence saying why not; stored text only); the tab exists only when there is something to show, and the embed route never reaches it (test/quality-summary-pages.test.ts)
   lib/                                 typed helpers + clients
     api.ts / api-base.ts              api.nemar.org client (unwraps {dataset:...}); env-aware base
@@ -95,7 +98,9 @@ src/
     api-cache.ts                      catalog reads cached for minutes to hours, stale copies kept three days (ADR 0025)
     data-api.ts / data-base.ts        data.nemar.org client (landing/metadata/manifest/README fetch)
     auth.ts auth-dev.ts auth-proxy.ts orcid-proxy.ts   session types/helpers, dev mock session, backend proxies
+    orcid-claim.ts                    the claim page's pure logic: refusal code to `claim.*` sentence and next step, request and verify answers read, `claimNextHref` (only a same-origin path)
     dashboard-api.ts admin-api.ts collaborators-api.ts upload-client.ts   authenticated API clients
+    openneuro-mirror-api.ts           the public `GET /stats/openneuro-mirror` and the admin `GET /admin/imports/held`: hand copy of nemar-cli shared/contract/publish-metrics.ts (drift-tested, test/publish-metrics-contract-drift.test.ts, strict via NEMAR_CLI_PUBLISH_METRICS_CONTRACT), guards, `loadMirrorCard` (shown, absent or failed) and the card's view model, whose shares print as the observability dashboard's `partShare` does
     decision-card.ts                  reads the API review detail's `decision_card` (nemar-cli ADR 0142) and draws it first in the approval panel; decides nothing, never prints its terminal command
     mail-admin-api.ts                 admin Mail client (browser-safe): tickets, queues, away window, reply failure classes, badge count, staff directory
     mail-admin-contract.ts            hand copy of nemar-cli shared/contract/mail-admin.ts (drift-tested, test/mail-admin-contract-drift.test.ts)

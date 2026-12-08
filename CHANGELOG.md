@@ -15,6 +15,37 @@ The release pull request from `staging` to `main` moves those entries under the 
 
 ### Added
 
+- **Anonymous analytics for downloads, search, docs, and AI Mode** ([#635](https://github.com/nemarOrg/website/pull/635)).
+  Counts download dialog opens, download and compute command copy clicks, search submissions, documentation clicks, AI Mode toggles, AI overviews shown, and follow-ups opened.
+  Sends event names only, without search terms, generated answers, or command text.
+
+## [0.2.50] - 2026-12-08
+
+### Added
+
+- **Recovering an account by the ORCID iD it lists** (`/auth/orcid/claim`; nemar-cli ADR 0170, nemarOrg/nemar-cli#2691).
+  The page the API's ORCID callback sends a person to when the iD they proved is listed on one existing account with no ORCID sign-in behind it:
+  it offers a code mailed to that account's address on record, names the masked address once the code is sent, redeems the code, and moves on only to a same-origin path.
+  Every refusal is shown with its `claim.*` sentence, and the sign-in page shows `orcid_claim_ambiguous` and `orcid_claim_unavailable` with theirs.
+  It must reach production before the nemar-cli release that carries the redirect.
+- **What GitHub shows for each collaborator** (nemarOrg/nemar-cli#2196) on `/dataset/<id>/collaborators`:
+  a column with the `collaborator.github.*` label for the stored state (accepted, pending with its day, expired, absent, not checked, no handle), a note when GitHub could not be read, and the invite form's `collaborator.invite.*` sentence for what an invite did.
+  A collaborator with no GitHub handle is no longer linked to `github.com/null`.
+
+### Changed
+
+- **The identity refusals say what a person can do** (nemar-cli `IDENTITY_CONFLICT_MESSAGES`, nemarOrg/nemar-cli#2691), on `/login`, `/auth/orcid/complete` and Settings.
+  `orcid_in_use` and its alias `orcid_already_linked` no longer send a person to sign in to an account they may not be able to reach:
+  they name signing in with ORCID (which signs in or offers the claim code), the key holder's `nemar auth profile orcid link`, unlinking, and support@nemar.org.
+  `orcid_linked_other` and `github_in_use` name the Settings address, and `email_in_use` names the CLI command and support.
+  The five sentences are now nemar-cli's, word for word.
+
+## [0.2.49] - 2026-12-05
+
+The 0.2.48 and 0.2.49 release pull requests left these entries under Unreleased; they shipped in those releases.
+
+### Added
+
 - **Rules for data displays** (`.rules/ui-data-display.md`), linked from `AGENTS.md` and `.rules/design-language.md`.
   Binding rules, each with its reason, for charts, quality views and the signal viewer:
   augment the existing surfaces, one level per surface, human names and units declared once, typography, restraint, balance, chart keys, honest empty states with coverage, interaction patterns, accessibility and theming, and drawing from data.

@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ACCOUNT_COPY } from "./account-copy";
 import type { AuthSession } from "./auth";
 import {
+  BACKEND_LISTING_REFRESH_DEADLINE_MS,
   COLLABORATOR_TIMEOUTS_MS,
   type Collaborator,
+  collaboratorGithubLabel,
+  collaboratorStaleNote,
   inviteCollaborator,
+  inviteOutcomeSentence,
   isCollaboratorManager,
   listCollaborators,
 } from "./collaborators-api";
@@ -178,6 +183,16 @@ describe("request deadlines", () => {
     await expect(pending).rejects.toThrow("caller went away");
   });
 
+  // The list read waits on the API's GitHub refresh of the listing (nemar-cli
+  // LISTING_REFRESH_DEADLINE_MS). A deadline no longer than that one aborts the
+  // page just as the API answers with the stored states and the stale note.
+  it("outlasts the backend's listing refresh with room for the reads around it", () => {
+    expect(BACKEND_LISTING_REFRESH_DEADLINE_MS).toBe(5_000);
+    expect(COLLABORATOR_TIMEOUTS_MS.list).toBeGreaterThanOrEqual(
+      2 * BACKEND_LISTING_REFRESH_DEADLINE_MS,
+    );
+  });
+
   // Invite carries a GitHub round-trip the read does not, so it must stay
   // strictly slower than the list read.
   it("gives invite a longer deadline than the list read", () => {
@@ -215,5 +230,155 @@ describe("deadline wiring", () => {
       fetch: okFetch({ message: "ok", dataset_id: "nm-xyz", invitee: "carol" }),
     });
     expect(spy).toHaveBeenCalledWith(COLLABORATOR_TIMEOUTS_MS.invite);
+  });
+});
+
+/**
+ * One listed row as nemar-cli's `GET /datasets/:id/collaborators` returns it on epic #2910
+ * (`collaboratorListItemSchema`, shared/contract/collaborators.ts at d60448961).
+ */
+function listed(overrides: Partial<Collaborator> = {}): Collaborator {
+  return {
+    username: "bob",
+    github_username: "bob-gh",
+    access_type: "invited",
+    granted_at: "2026-11-30 10:00:00",
+    granted_by_username: "alice",
+    github_state: null,
+    github_invited_at: null,
+    ...overrides,
+  };
+}
+
+describe("collaboratorGithubLabel", () => {
+  it.each([
+    ["accepted", ACCOUNT_COPY["collaborator.github.accepted"]],
+    ["expired", ACCOUNT_COPY["collaborator.github.expired"]],
+    ["absent", ACCOUNT_COPY["collaborator.github.absent"]],
+  ])("labels %s with its sentence", (state, label) => {
+    expect(collaboratorGithubLabel(listed({ github_state: state }))).toBe(label);
+  });
+
+  it("names the day a pending invitation was sent", () => {
+    expect(
+      collaboratorGithubLabel(
+        listed({ github_state: "pending", github_invited_at: "2026-12-01 08:30:00" }),
+      ),
+    ).toBe("Invited on GitHub on 2026-12-01; not accepted yet");
+  });
+
+  it.each([[null], [undefined], ["yesterday"]])(
+    "drops the date of a pending invitation with no usable time (%j), never leaving {date}",
+    (stored) => {
+      expect(
+        collaboratorGithubLabel(listed({ github_state: "pending", github_invited_at: stored })),
+      ).toBe(ACCOUNT_COPY["collaborator.github.pending_undated"]);
+    },
+  );
+
+  it("calls a never-checked row with a handle unchecked, not absent or accepted", () => {
+    expect(collaboratorGithubLabel(listed({ github_state: null }))).toBe(
+      ACCOUNT_COPY["collaborator.github.unchecked"],
+    );
+  });
+
+  it("says there is nothing to check for a person with no handle", () => {
+    expect(collaboratorGithubLabel(listed({ github_state: null, github_username: null }))).toBe(
+      ACCOUNT_COPY["collaborator.github.no_handle"],
+    );
+  });
+
+  it("shows a stored state whatever the profile holds now", () => {
+    expect(
+      collaboratorGithubLabel(listed({ github_state: "accepted", github_username: null })),
+    ).toBe(ACCOUNT_COPY["collaborator.github.accepted"]);
+  });
+
+  it("passes an unknown state word through as the API sent it", () => {
+    expect(collaboratorGithubLabel(listed({ github_state: "suspended" }))).toBe("suspended");
+  });
+
+  it("says nothing for a backend that does not send the field", () => {
+    const { github_state: _s, github_invited_at: _i, ...older } = listed();
+    expect(collaboratorGithubLabel(older)).toBeNull();
+  });
+});
+
+describe("collaboratorStaleNote", () => {
+  it("is the stale note only when the listing says so", () => {
+    expect(collaboratorStaleNote({ github_state_stale: true })).toBe(
+      ACCOUNT_COPY["collaborator.github.stale_note"],
+    );
+    expect(collaboratorStaleNote({ github_state_stale: false })).toBeNull();
+    expect(collaboratorStaleNote({})).toBeNull();
+  });
+});
+
+describe("inviteOutcomeSentence", () => {
+  it.each([
+    ["sent", "collaborator.invite.sent"],
+    ["resent", "collaborator.invite.resent"],
+    ["already_accepted", "collaborator.invite.already_accepted"],
+    ["github_unavailable", "collaborator.invite.github_unavailable"],
+    ["github_refused", "collaborator.invite.github_refused"],
+    ["github_handle_not_found", "collaborator.invite.handle_not_found"],
+    ["github_handle_changed", "collaborator.invite.handle_changed"],
+    ["user_no_github", "collaborator.invite.no_handle"],
+  ] as const)("renders %s with its sentence", (code, key) => {
+    expect(inviteOutcomeSentence(code)).toBe(ACCOUNT_COPY[key]);
+  });
+
+  it("takes the still-pending sentence from the API only when it has the declared shape", () => {
+    const filled =
+      "An invitation sent on 2026-12-01 is still open on GitHub; nothing new was sent.";
+    expect(inviteOutcomeSentence("still_pending", filled)).toBe(filled);
+    expect(inviteOutcomeSentence("still_pending", "<img src=x onerror=alert(1)>")).toBeUndefined();
+    expect(inviteOutcomeSentence("still_pending")).toBeUndefined();
+  });
+
+  it("is undefined for a code it does not know, a prototype key included", () => {
+    expect(inviteOutcomeSentence("not_invitable")).toBeUndefined();
+    expect(inviteOutcomeSentence("constructor")).toBeUndefined();
+    expect(inviteOutcomeSentence(undefined)).toBeUndefined();
+  });
+});
+
+describe("inviteCollaborator outcome codes", () => {
+  it("returns the code of a successful invite", async () => {
+    const fakeFetch = (async () =>
+      new Response(
+        JSON.stringify({
+          code: "sent",
+          message: ACCOUNT_COPY["collaborator.invite.sent"],
+          github_state: "pending",
+          dataset_id: "nm-xyz",
+          invitee: "bob",
+        }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
+    const out = await inviteCollaborator("nm-xyz", "bob", { fetch: fakeFetch });
+    expect(out.code).toBe("sent");
+  });
+
+  it("reads a refusal's word from code, not the sentence in error", async () => {
+    // nemar-cli's `grantBody`: a refusal carries the sentence in `error` for a released CLI.
+    const sentence = ACCOUNT_COPY["collaborator.invite.github_unavailable"];
+    const fakeFetch = (async () =>
+      new Response(
+        JSON.stringify({
+          error: sentence,
+          code: "github_unavailable",
+          message: sentence,
+          github_state: null,
+          dataset_id: "nm-xyz",
+          invitee: "bob",
+        }),
+        { status: 503, headers: { "Content-Type": "application/json" } },
+      )) as unknown as typeof fetch;
+    await expect(inviteCollaborator("nm-xyz", "bob", { fetch: fakeFetch })).rejects.toMatchObject({
+      name: "DashboardApiError",
+      status: 503,
+      code: "github_unavailable",
+    });
   });
 });

@@ -96,7 +96,7 @@ const { datasetId } = Astro.props;
 
 <script>
   import { DashboardApiError } from "../lib/dashboard-api";
-  import { inviteCollaborator } from "../lib/collaborators-api";
+  import { inviteCollaborator, inviteOutcomeSentence } from "../lib/collaborators-api";
 
   const FRIENDLY: Record<string, string> = {
     not_invitable: "Couldn't invite this user.",
@@ -130,14 +130,23 @@ const { datasetId } = Astro.props;
       submitBtn.disabled = true;
       if (statusEl) statusEl.hidden = true;
       try {
-        await inviteCollaborator(datasetId, username);
-        showStatus(`Invited ${username}. The list will refresh.`, "success");
+        const result = await inviteCollaborator(datasetId, username);
+        // What the invite did on GitHub, from the answer's `code` (collaborator.invite.*); an
+        // older backend sends no code and keeps the old line.
+        const outcome = inviteOutcomeSentence(result.code, result.message);
+        showStatus(
+          outcome ? `${outcome} The list will refresh.` : `Invited ${username}. The list will refresh.`,
+          "success",
+        );
         usernameEl.value = "";
         // Soft refresh: simplest way to update the list reliably.
         setTimeout(() => location.reload(), 600);
       } catch (err) {
-        const friendly =
-          err instanceof DashboardApiError && err.code && FRIENDLY[err.code]
+        const outcome =
+          err instanceof DashboardApiError ? inviteOutcomeSentence(err.code) : undefined;
+        const friendly = outcome
+          ? outcome
+          : err instanceof DashboardApiError && err.code && Object.hasOwn(FRIENDLY, err.code)
             ? FRIENDLY[err.code]
             : err instanceof Error
               ? err.message

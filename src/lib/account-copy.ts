@@ -419,6 +419,9 @@ export const ACCOUNT_COPY = {
   "gap.field.given_name.label": "Given name",
   "gap.field.family_name.label": "Family name",
   "gap.field.orcid_verified.label": "Verified ORCID iD",
+  // Compute access asks for an ORCID sign-in, which an attested iD lacks (nemar-cli #2098; ADR 0106,
+  // amendment of 2026-12-02). Set on the `orcid_verified` row's surfaces: linking signs in.
+  "gap.field.orcid_signed_in.label": "An ORCID sign-in",
   "gap.field.github_username.label": "GitHub handle",
   "gap.field.city.label": "City",
   "gap.field.country.label": "Country",
@@ -444,6 +447,9 @@ export const ACCOUNT_COPY = {
   "gap.field.family_name.set_on.web.orcid": "your ORCID record at orcid.org, then sign in again",
   "gap.field.orcid_verified.set_on.web": "Settings",
   "gap.field.orcid_verified.set_on.cli": "nemar auth profile orcid link",
+  // Its own web half: the Settings control is the same, but what to do there is sign in with
+  // ORCID, not link an iD (nemar-cli #2098; ADR 0106, amendment of 2026-12-02).
+  "gap.field.orcid_signed_in.set_on.web": "Settings (sign in with ORCID there)",
   "gap.field.github_username.set_on.web": "Settings",
   "gap.field.github_username.set_on.cli": "nemar auth profile set-github",
   "gap.field.city.set_on.web": "Settings",
@@ -550,6 +556,83 @@ export const ACCOUNT_COPY = {
     "A dataset, release or credential NEMAR distributed has a problem you need to act on.",
   "mail.recall.why":
     "Recalls cannot be turned off: they tell you to stop using, delete or replace something NEMAR distributed or issued, because continuing to use it can cause harm.",
+
+  // -------------------------------------------------------------------------
+  // What GitHub says about a collaborator (nemar-cli #2196, epic #2910;
+  // transcribed from nemar-cli d60448961). A grant is the dataset owner's
+  // decision and lives in NEMAR; these name what GitHub confirmed about the
+  // repository invitation behind it, one phrase per state, shown beside the
+  // collaborator's row on /dataset/<id>/collaborators (labels, so no period).
+  // `unchecked` is its own state: GitHub not having been read yet is neither
+  // "has access" nor "absent". The state-to-key rule is
+  // `collaboratorGithubLabel` in ./collaborators-api.ts.
+  // -------------------------------------------------------------------------
+  "collaborator.github.accepted": "Has access on GitHub",
+  "collaborator.github.pending": "Invited on GitHub on {date}; not accepted yet",
+  // The same state when no invitation date is stored: the label without the
+  // date, never an unfilled placeholder.
+  "collaborator.github.pending_undated": "Invited on GitHub; not accepted yet",
+  "collaborator.github.expired": "The GitHub invitation expired; invite again to send a new one",
+  "collaborator.github.absent":
+    "GitHub shows no invitation and no access; invite again or remove this collaborator",
+  "collaborator.github.unchecked": "Not checked against GitHub yet",
+  "collaborator.github.no_handle":
+    "This person has no GitHub handle on their profile, so there is nothing to invite on GitHub",
+  // One line under the list when GitHub could not be read for it: the states
+  // shown are the stored ones, which is not the same as their being current.
+  "collaborator.github.stale_note":
+    "GitHub could not be reached; these states are from the last check.",
+  // What an invite did, one sentence per outcome `code` of
+  // `POST /datasets/:id/invite` (`inviteOutcomeSentence` in
+  // ./collaborators-api.ts). Each says whether anything was sent, because
+  // GitHub mails the invitee and the owner needs to know whether that
+  // happened. `github_unavailable` (GitHub could not be asked) is kept apart
+  // from `github_refused` (GitHub answered no): only the first is worth an
+  // immediate retry.
+  "collaborator.invite.sent": "This collaborator was invited on GitHub.",
+  "collaborator.invite.resent":
+    "The earlier GitHub invitation had expired or was missing, so a new one was sent.",
+  "collaborator.invite.still_pending":
+    "An invitation sent on {date} is still open on GitHub; nothing new was sent.",
+  "collaborator.invite.already_accepted":
+    "This collaborator already has access on GitHub; nothing was sent.",
+  "collaborator.invite.github_unavailable":
+    "GitHub could not be reached, so nothing was sent or changed. Try again later.",
+  "collaborator.invite.github_refused":
+    "GitHub refused the request to invite this collaborator, so nothing new was recorded.",
+  "collaborator.invite.handle_not_found":
+    "GitHub has no account with the handle on this person’s profile. Ask them to correct their GitHub handle in Settings.",
+  "collaborator.invite.handle_changed":
+    "The GitHub handle on this person’s profile now belongs to a different GitHub account, so nothing was sent. Ask them to correct their GitHub handle in Settings.",
+  // The refusal for an invitee with no handle at all. The same fact as the
+  // `collaborator.github.no_handle` label, as a full sentence for a response.
+  "collaborator.invite.no_handle":
+    "This person has no GitHub handle on their profile, so there is nothing to invite on GitHub. Ask them to add one in Settings.",
+
+  // -------------------------------------------------------------------------
+  // Recovering an existing account by the ORCID iD it lists (nemar-cli #2691,
+  // ADR 0170; transcribed from nemar-cli d60448961). Shown by
+  // /auth/orcid/claim (`./orcid-claim.ts`), and `claim.ambiguous` /
+  // `claim.unavailable` also by /login for the callback's redirect codes.
+  // `{label}` is the MASKED form of the account's address, as the request
+  // route returns it; no sentence here ever carries a full address.
+  // `claim.contact_support` is the neutral sentence for a refusal whose cause
+  // the page cannot name.
+  // -------------------------------------------------------------------------
+  "claim.offer":
+    "This ORCID iD is listed on an existing NEMAR account. We can send a code to that account’s address, {label}, to finish linking your ORCID iD.",
+  "claim.code_sent": "We sent a code to {label}. Enter it to finish linking your ORCID iD.",
+  "claim.code_incorrect": "That code is not correct. Attempts left: {count}.",
+  "claim.too_many": "Too many codes were requested. Try again later.",
+  "claim.completed": "Your ORCID iD is now linked to this account. Sign in with ORCID from now on.",
+  "claim.expired":
+    "This request expired or the account changed. Sign in with ORCID again to start over.",
+  "claim.unavailable":
+    "This account cannot be recovered here. Write to support@nemar.org from the account’s address and an admin will help.",
+  "claim.ambiguous":
+    "More than one NEMAR account lists this ORCID iD. Write to support@nemar.org and an admin will help.",
+  "claim.contact_support":
+    "This could not be finished here. Write to support@nemar.org from the account’s address and an admin will help.",
 } as const;
 
 export type AccountCopyKey = keyof typeof ACCOUNT_COPY;

@@ -295,7 +295,7 @@ describe("parseAccountErrorBody: a compute refusal", () => {
 
   it("keeps the one-field arrays of the other refusals", () => {
     expect(parseAccountErrorBody(CAPTURED.orcid_not_proven.body).missing).toEqual([
-      "orcid_verified",
+      "orcid_signed_in",
     ]);
     expect(parseAccountErrorBody(CAPTURED.purpose_required.body).missing).toEqual(["purpose"]);
     expect(parseAccountErrorBody(CAPTURED.access_closed_denied.body).missing).toEqual([]);

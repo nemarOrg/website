@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import { ACCOUNT_COPY } from "../lib/account-copy";
 import { safeRedirectPath } from "../lib/auth";
 import { ORCID_SIGNIN_ENABLED, WEB_SIGNIN_ETA, webSigninEnabled } from "../lib/flags";
 import { IDENTITY_CONFLICT_MESSAGES } from "../lib/identity-errors";
@@ -23,6 +24,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   orcid_already_have: "Your account already has a different ORCID iD linked.",
   orcid_account: "We couldn't find an active account for that ORCID iD.",
   orcid_pending_expired: "Your ORCID sign-in session expired. Please sign in with ORCID again.",
+  // The ORCID callback's two recovery refusals (nemar-cli ADR 0170, #2691): more than one account
+  // lists the iD, or the one that lists it cannot be recovered on the claim page.
+  orcid_claim_ambiguous: ACCOUNT_COPY["claim.ambiguous"],
+  orcid_claim_unavailable: ACCOUNT_COPY["claim.unavailable"],
   orcid_relink_session:
     "Your session expired during the ORCID re-link. Sign in, then try again from Settings.",
   session_required: "Sign in to continue.",
