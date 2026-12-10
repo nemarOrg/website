@@ -11,6 +11,15 @@ export const UMAMI_EVENT_NAMES = [
   "viewer_interaction",
   "upload_started",
   "upload_completed",
+  "download_dialog_open",
+  "download_command_copy",
+  "compute_command_copy",
+  "discover_search",
+  "docs_open",
+  "ai_overview_shown",
+  "ai_follow_up",
+  "ai_mode_on",
+  "ai_mode_off",
 ] as const;
 
 export type UmamiEventName = (typeof UMAMI_EVENT_NAMES)[number];

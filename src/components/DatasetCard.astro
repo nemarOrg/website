@@ -1,4 +1,5 @@
 ---
+import { incompleteAvailability } from "../lib/dataset-availability";
 import {
   formatAuthorByline,
   formatBytes,
@@ -32,6 +33,11 @@ const detailHref = `/dataset/${encodeURIComponent(dataset.dataset_id)}`;
 // Zarr tag (website#277, #346): shown for any row with a Zarr copy; null
 // renders nothing -- see zarrTag in lib/tags.ts.
 const zarr = zarrTag(dataset);
+const measurement = incompleteAvailability(dataset.availability);
+const availabilityLabel = measurement ? `${measurement.percent} available` : undefined;
+const cardLabel = measurement
+  ? `Open ${dataset.name}, ${measurement.percent} of data available`
+  : `Open ${dataset.name}`;
 
 interface Fact {
   label: string;
@@ -81,27 +87,25 @@ if (updated) {
 ---
 
 <article class="ds-card">
-  <a class="ds-card__link" href={detailHref} aria-label={`Open ${dataset.name}`}>
+  <a class="ds-card__link" href={detailHref} aria-label={cardLabel}>
     <header class="ds-card__head">
       <div class="ds-card__title-block">
         <span class="ds-card__id">{dataset.dataset_id}</span>
         <h3 class="ds-card__name">{dataset.name}</h3>
       </div>
-      {modalities.length > 0 || zarr ? (
-        <div class="ds-card__mods">
-          {/* Non-clickable here: the whole card is already one <a>, so a
-              nested filter link would be invalid HTML. Modality filtering
-              lives on the detail page + the sidebar. */}
-          {modalities.map((m) => <Tag kind="modality" value={m} />)}
-          {zarr && (
-            <TagSeparator show={modalities.length > 0}>
-              <Tag kind={zarr.kind} value={zarr.label} title={zarr.title} />
-            </TagSeparator>
-          )}
-        </div>
-      ) : (
-        <span class="ds-card__mods-empty">Modalities pending</span>
-      )}
+      <div class="ds-card__mods">
+        {/* Non-clickable here: the whole card is already one <a>, so a
+            nested filter link would be invalid HTML. Modality filtering
+            lives on the detail page + the sidebar. */}
+        {modalities.map((m) => <Tag kind="modality" value={m} />)}
+        {zarr && (
+          <TagSeparator show={modalities.length > 0}>
+            <Tag kind={zarr.kind} value={zarr.label} title={zarr.title} />
+          </TagSeparator>
+        )}
+        {modalities.length === 0 && !zarr && <span class="ds-card__mods-empty">Modalities pending</span>}
+        {availabilityLabel && <Tag kind="warning" value={availabilityLabel} />}
+      </div>
     </header>
 
     {snippetHtml ? (
