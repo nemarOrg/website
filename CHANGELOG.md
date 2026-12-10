@@ -13,8 +13,15 @@ The release pull request from `staging` to `main` moves those entries under the 
 
 ## [Unreleased]
 
+## [0.2.51] - 2026-12-10
+
 ### Added
 
+- **Dataset availability shown before the file list** ([#654](https://github.com/nemarOrg/website/pull/654); nemarOrg/website#646, nemar-cli ADR 0164).
+  When the API's `availability` record (nemar-cli 0.10.74) reports missing keys, the dataset page shows a panel above the file list with the floored percentage of keys present, the exact file counts and the UTC measurement date, and Discover cards carry the percentage in a badge and in the link's accessible name.
+  A complete dataset (share 1) shows no panel; a malformed record (non-finite share or counts, a missing count of zero or above the total, an unparseable date) shows nothing.
+  An OpenNeuro mirror with no data available says so, using the file counts when they and the share disagree.
+  Cards keep the pending-modality label on sparse records.
 - **Anonymous analytics for downloads, search, docs, and AI Mode** ([#635](https://github.com/nemarOrg/website/pull/635)).
   Counts download dialog opens, download and Compute command copy clicks, search submissions, clicks on the six documentation links in the download and Compute dialogs, AI Mode toggles, AI overviews shown, and follow-ups opened.
   Sends event names only, with the same fixed page path and title as page views.
