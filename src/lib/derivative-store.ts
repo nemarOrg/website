@@ -11,6 +11,8 @@
  * `shared/contract/derivative-host.ts` declares them.
  */
 
+import type { LicenseTier } from "./types";
+
 /** The words of every link into the store. */
 export const DERIVATIVE_FILES_LABEL = "Derivative files";
 
@@ -36,16 +38,30 @@ export function derivativeStoreBase(dataBase: string): string | null {
 }
 
 /**
+ * The license tiers whose datasets may have public derivatives, as nemar-cli's `OPEN_LICENSE_TIERS`:
+ * the store answers nothing for a `noderiv` or `unknown` dataset, so the page links it only for these,
+ * and fails closed on any other tier or none.
+ */
+export const OPEN_LICENSE_TIERS: ReadonlySet<LicenseTier> = new Set<LicenseTier>([
+  "public",
+  "attribution",
+  "sharealike",
+  "noncommercial",
+]);
+
+/**
  * The store's listing of a dataset's derivative folders, `<store>/<dataset id>/`, linked when the
- * dataset's quality summary (metadata.json `extensions.dataQuality.recipes`) lists a recipe; null
- * without a store or a recipe.
+ * dataset's quality summary (metadata.json `extensions.dataQuality.recipes`) lists a recipe and its
+ * license tier is open; null without a store, a recipe or an open tier.
  */
 export function derivativeDatasetUrl(
   store: string | null,
   datasetId: string,
   recipes: readonly string[],
+  tier: LicenseTier | null | undefined,
 ): string | null {
-  return store && recipes.length > 0 ? `${store}/${encodeURIComponent(datasetId)}/` : null;
+  if (!store || recipes.length === 0 || !tier || !OPEN_LICENSE_TIERS.has(tier)) return null;
+  return `${store}/${encodeURIComponent(datasetId)}/`;
 }
 
 /** The store's folder of one derivative by its key, `<store>/k/<key>/`; null without a store or for a malformed key. */

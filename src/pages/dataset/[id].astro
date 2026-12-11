@@ -36,7 +36,7 @@ import { datasetJsonLdScript } from "../../lib/jsonld";
 import { detectProvenance } from "../../lib/provenance";
 import { readQualitySummary } from "../../lib/quality-views/dataset-summary";
 import { buildSignposting, signpostingLinkHeader } from "../../lib/signposting";
-import { modalityHref, zarrTag } from "../../lib/tags";
+import { licenseTier, modalityHref, zarrTag } from "../../lib/tags";
 import { buildUseThisData, markdownMirrorUrl } from "../../lib/use-this-data";
 import { zarrBase } from "../../lib/zarr-base";
 
@@ -265,7 +265,13 @@ const qualityRecipe = qualityRecipes.includes("nemar-ica")
 // The public derivative store: the dataset's folder list when its quality summary lists a recipe,
 // and the store the Recording quality panel links a recording's derivative in.
 const derivativeStore = derivativeStoreBase(resolveDataBase());
-const derivativeFiles = derivativeDatasetUrl(derivativeStore, id, qualityRecipes);
+// Only for an open license tier: the store lists nothing of a NoDerivatives or unknown-license dataset.
+const derivativeFiles = derivativeDatasetUrl(
+  derivativeStore,
+  id,
+  qualityRecipes,
+  licenseTier(enrichedMetadata.license),
+);
 const issuesUrl = githubUrl ? `${githubUrl}/issues` : null;
 const openneuroId = provenance.kind === "derived" ? (provenance.originalDatasetId ?? null) : null;
 const archiveUrl = selectedVersion ? archiveZipUrl(id, selectedVersion) : null;
