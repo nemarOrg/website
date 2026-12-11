@@ -18,6 +18,7 @@ import DatasetQualitySummary from "./quality/DatasetQualitySummary.astro";
  */
 import { DERIVATIVE_FILES_LABEL } from "../lib/derivative-store";
 import { HASH_PREFIX as QUALITY_HASH_PREFIX } from "../lib/quality-views/panel-model";
+import ExternalLink from "./ExternalLink.astro";
 import QualityPanel from "./quality/QualityPanel.astro";
 
 interface Props {
@@ -91,7 +92,7 @@ const idp = `dt-${datasetId}`;
 
   {derivativeFiles && (
     <p class="dtabs__files">
-      <a href={derivativeFiles} data-derivative-files>{DERIVATIVE_FILES_LABEL}</a>
+      <ExternalLink href={derivativeFiles} class="dtabs__files-link">{DERIVATIVE_FILES_LABEL}</ExternalLink>
       <span>computed from this dataset; each folder states the dataset's license and attribution.</span>
     </p>
   )}
@@ -251,7 +252,7 @@ const idp = `dt-${datasetId}`;
     font-size: var(--fs-sm);
     color: var(--color-fg-muted);
   }
-  .dtabs__files a {
+  .dtabs__files-link {
     color: var(--color-link);
     font-weight: var(--fw-medium);
   }

@@ -48,7 +48,14 @@ const idp = `qp-${datasetId}`;
       </select>
     </label>
     <button type="button" class="qp__turbo" data-qp-turbo aria-pressed="false">Turbo colors</button>
-    <a class="qp__files" data-qp-files hidden>{DERIVATIVE_FILES_LABEL}</a>
+    <a
+      class="qp__files"
+      data-qp-files
+      hidden
+      aria-label={`${DERIVATIVE_FILES_LABEL} of this recording (opens in a new tab)`}
+      target="_blank"
+      rel="noopener noreferrer external"
+    >{DERIVATIVE_FILES_LABEL}</a>
   </div>
   <div class="qp__tabs" role="tablist" aria-label="Quality views">
     {TABS.map((tab, i) => (

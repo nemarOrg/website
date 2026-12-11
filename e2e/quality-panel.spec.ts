@@ -70,7 +70,7 @@ const SHELL = `
   <div class="qp__bar">
     <label><span>Recording</span><select data-qp-recording disabled><option>Loading</option></select></label>
     <button type="button" data-qp-turbo aria-pressed="false">Turbo colors</button>
-    <a data-qp-files hidden>Derivative files</a>
+    <a data-qp-files hidden aria-label="Derivative files of this recording (opens in a new tab)" target="_blank" rel="noopener noreferrer external">Derivative files</a>
   </div>
   <div role="tablist">
     <button role="tab" data-qp-tab="spectrum" aria-selected="true" tabindex="0">Spectrum</button>
