@@ -14,6 +14,7 @@
  * them. Without script the panel says that it needs it.
  */
 import "../../styles/quality-views.css";
+import { DERIVATIVE_FILES_LABEL } from "../../lib/derivative-store";
 import { TABS } from "../../lib/quality-views/panel-model";
 
 interface Props {
@@ -21,9 +22,11 @@ interface Props {
   version: string;
   recipe: string;
   dataBase: string;
+  /** The public derivative store's origin, or null: the panel then links no derivative's files. */
+  store?: string | null;
 }
 
-const { datasetId, version, recipe, dataBase } = Astro.props;
+const { datasetId, version, recipe, dataBase, store = null } = Astro.props;
 const idp = `qp-${datasetId}`;
 ---
 
@@ -34,6 +37,7 @@ const idp = `qp-${datasetId}`;
   data-version={version}
   data-recipe={recipe}
   data-base={dataBase}
+  data-store={store ?? undefined}
   aria-label="Quality views of one recording"
 >
   <div class="qp__bar">
@@ -44,6 +48,7 @@ const idp = `qp-${datasetId}`;
       </select>
     </label>
     <button type="button" class="qp__turbo" data-qp-turbo aria-pressed="false">Turbo colors</button>
+    <a class="qp__files" data-qp-files hidden>{DERIVATIVE_FILES_LABEL}</a>
   </div>
   <div class="qp__tabs" role="tablist" aria-label="Quality views">
     {TABS.map((tab, i) => (
@@ -98,6 +103,7 @@ const idp = `qp-${datasetId}`;
       version: root.dataset.version || null,
       recipe: root.dataset.recipe ?? "",
       base: root.dataset.base ?? "",
+      store: root.dataset.store || null,
     };
     whenIdle(() => {
       void import("../../lib/quality-views/preload")
@@ -199,6 +205,14 @@ const idp = `qp-${datasetId}`;
   .qp-open[aria-disabled="true"] {
     opacity: 0.5;
     cursor: default;
+  }
+  .qp__files {
+    font-size: var(--fs-sm);
+    color: var(--color-link);
+  }
+  .qp__files:focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
   }
   .qp__turbo[aria-pressed="true"] {
     background: var(--color-fg);

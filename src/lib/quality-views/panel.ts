@@ -13,6 +13,7 @@
  * of three states (`quality-api.ts`): none, not on this server yet, or failed with a word.
  */
 
+import { derivativeKeyUrl } from "../derivative-store";
 import { drawView, mapKeeper, sayFailed } from "./draw-view";
 import { attachExport } from "./export-hook";
 import type { SensorFieldModel, ViewDecl } from "./model";
@@ -47,6 +48,8 @@ export interface PanelConfig {
   readonly recipe: string;
   /** The data plane's origin. */
   readonly base: string;
+  /** The public derivative store's origin, or null (or absent): no link to a derivative's files. */
+  readonly store?: string | null;
 }
 
 export interface PanelDeps {
@@ -79,6 +82,15 @@ export function mountQualityPanel(config: PanelConfig, deps: PanelDeps = {}): Pa
   const select = root.querySelector<HTMLSelectElement>("[data-qp-recording]")!;
   const turboButton = root.querySelector<HTMLButtonElement>("[data-qp-turbo]");
   const status = root.querySelector<HTMLElement>("[data-qp-status]")!;
+  const filesLink = root.querySelector<HTMLAnchorElement>("[data-qp-files]");
+  /** Link the files of the derivative on show on the public store, or hide the link (no record, no store). */
+  const linkFiles = (r: QualityRecord | null): void => {
+    if (!filesLink) return;
+    const href = r ? derivativeKeyUrl(config.store ?? null, r.derivative.key) : null;
+    if (href) filesLink.href = href;
+    else filesLink.removeAttribute("href");
+    filesLink.hidden = href === null;
+  };
   const tabs = new Map<TabId, HTMLButtonElement>();
   const panels = new Map<TabId, HTMLElement>();
   for (const tab of TABS) {
@@ -245,6 +257,7 @@ export function mountQualityPanel(config: PanelConfig, deps: PanelDeps = {}): Pa
     path = recording;
     wanted = key;
     record = null;
+    linkFiles(null);
     select.value = recording;
     for (const panel of panels.values()) panel.replaceChildren();
     status.textContent = "Loading the recording's quality views…";
@@ -265,6 +278,7 @@ export function mountQualityPanel(config: PanelConfig, deps: PanelDeps = {}): Pa
       return;
     }
     record = outcome.record;
+    linkFiles(record);
     void say(null);
     tabs.get("other")!.hidden = !viewsByTab(record.views as never).get("other")?.length;
     await activate(tabOfKey(key), write);
