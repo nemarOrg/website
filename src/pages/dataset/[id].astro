@@ -265,13 +265,13 @@ const qualityRecipe = qualityRecipes.includes("nemar-ica")
 // The public derivative store: the dataset's folder list when its quality summary lists a recipe,
 // and the store the Recording quality panel links a recording's derivative in.
 const derivativeStore = derivativeStoreBase(resolveDataBase());
-// Only for an open license tier: the store lists nothing of a NoDerivatives or unknown-license dataset.
-const derivativeFiles = derivativeDatasetUrl(
-  derivativeStore,
-  id,
-  qualityRecipes,
-  licenseTier(enrichedMetadata.license),
-);
+// Only for a published, named dataset of an open license tier: the store lists nothing else.
+const derivativeFiles = derivativeDatasetUrl(derivativeStore, id, {
+  recipes: qualityRecipes,
+  tier: licenseTier(enrichedMetadata.license),
+  anonymous: anonymousDeposit,
+  unpublished,
+});
 const issuesUrl = githubUrl ? `${githubUrl}/issues` : null;
 const openneuroId = provenance.kind === "derived" ? (provenance.originalDatasetId ?? null) : null;
 const archiveUrl = selectedVersion ? archiveZipUrl(id, selectedVersion) : null;

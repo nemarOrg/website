@@ -38,9 +38,9 @@ export function derivativeStoreBase(dataBase: string): string | null {
 }
 
 /**
- * The license tiers whose datasets may have public derivatives, as nemar-cli's `OPEN_LICENSE_TIERS`:
- * the store answers nothing for a `noderiv` or `unknown` dataset, so the page links it only for these,
- * and fails closed on any other tier or none.
+ * The license tiers whose datasets may have public derivatives, copied from `OPEN_LICENSE_TIERS` in
+ * nemar-cli's `backend/src/services/compute-outputs.ts`: the store answers nothing for a `noderiv` or
+ * `unknown` dataset, so the page links it only for these, and fails closed on any other tier or none.
  */
 export const OPEN_LICENSE_TIERS: ReadonlySet<LicenseTier> = new Set<LicenseTier>([
   "public",
@@ -49,18 +49,31 @@ export const OPEN_LICENSE_TIERS: ReadonlySet<LicenseTier> = new Set<LicenseTier>
   "noncommercial",
 ]);
 
+/** What the dataset page knows that decides whether the store lists the dataset. */
+export interface DatasetStoreFacts {
+  /** The recipes metadata.json's quality summary lists (`extensions.dataQuality.recipes`). */
+  readonly recipes: readonly string[];
+  /** The dataset's license tier, or none. */
+  readonly tier: LicenseTier | null | undefined;
+  /** An anonymous deposit: the store lists nothing that would name it. */
+  readonly anonymous: boolean;
+  /** Not published: the store lists only public datasets. */
+  readonly unpublished: boolean;
+}
+
 /**
  * The store's listing of a dataset's derivative folders, `<store>/<dataset id>/`, linked when the
- * dataset's quality summary (metadata.json `extensions.dataQuality.recipes`) lists a recipe and its
- * license tier is open; null without a store, a recipe or an open tier.
+ * dataset is published, not an anonymous deposit, has an open license tier and a quality summary
+ * that lists a recipe; null otherwise, or without a store.
  */
 export function derivativeDatasetUrl(
   store: string | null,
   datasetId: string,
-  recipes: readonly string[],
-  tier: LicenseTier | null | undefined,
+  facts: DatasetStoreFacts,
 ): string | null {
-  if (!store || recipes.length === 0 || !tier || !OPEN_LICENSE_TIERS.has(tier)) return null;
+  const { recipes, tier, anonymous, unpublished } = facts;
+  if (!store || anonymous || unpublished || recipes.length === 0) return null;
+  if (!tier || !OPEN_LICENSE_TIERS.has(tier)) return null;
   return `${store}/${encodeURIComponent(datasetId)}/`;
 }
 

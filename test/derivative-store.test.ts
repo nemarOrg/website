@@ -61,11 +61,18 @@ describe("derivativeStoreBase", () => {
 
 describe("derivativeDatasetUrl", () => {
   const store = "https://derivatives.nemar.org";
+  /** A published, named dataset's facts, with its recipes and tier. */
+  const facts = (recipes: readonly string[], tier: LicenseTier | null | undefined) => ({
+    recipes,
+    tier,
+    anonymous: false,
+    unpublished: false,
+  });
 
   it("links the dataset's folder list when its quality summary lists a recipe", () => {
     const doc = metadataOf("shown");
     expect(recipesOf(doc).length).toBeGreaterThan(0);
-    expect(derivativeDatasetUrl(store, doc.dataset_id, recipesOf(doc), "attribution")).toBe(
+    expect(derivativeDatasetUrl(store, doc.dataset_id, facts(recipesOf(doc), "attribution"))).toBe(
       `${store}/${doc.dataset_id}/`,
     );
   });
@@ -73,8 +80,8 @@ describe("derivativeDatasetUrl", () => {
   it("links nothing without a recipe or without a store", () => {
     const doc = metadataOf("never-published");
     expect(recipesOf(doc)).toEqual([]);
-    expect(derivativeDatasetUrl(store, doc.dataset_id, recipesOf(doc), "public")).toBeNull();
-    expect(derivativeDatasetUrl(null, "nm000001", ["nemar-ica"], "public")).toBeNull();
+    expect(derivativeDatasetUrl(store, doc.dataset_id, facts(recipesOf(doc), "public"))).toBeNull();
+    expect(derivativeDatasetUrl(null, "nm000001", facts(["nemar-ica"], "public"))).toBeNull();
   });
 
   it("links only an open license tier, as nemar-cli's OPEN_LICENSE_TIERS", () => {
@@ -89,24 +96,25 @@ describe("derivativeDatasetUrl", () => {
     // Every tier the site knows is decided here, so a new tier fails this test until it is.
     expect(Object.keys(expected).sort()).toEqual([...LICENSE_TIERS].sort());
     for (const tier of LICENSE_TIERS) {
-      expect(derivativeDatasetUrl(store, "nm000001", ["nemar-ica"], tier) !== null, tier).toBe(
-        expected[tier],
-      );
+      expect(
+        derivativeDatasetUrl(store, "nm000001", facts(["nemar-ica"], tier)) !== null,
+        tier,
+      ).toBe(expected[tier]);
       expect(OPEN_LICENSE_TIERS.has(tier), tier).toBe(expected[tier]);
     }
   });
 
   it("fails closed when the tier is missing or not one the site knows", () => {
-    expect(derivativeDatasetUrl(store, "nm000001", ["nemar-ica"], null)).toBeNull();
-    expect(derivativeDatasetUrl(store, "nm000001", ["nemar-ica"], undefined)).toBeNull();
+    expect(derivativeDatasetUrl(store, "nm000001", facts(["nemar-ica"], null))).toBeNull();
+    expect(derivativeDatasetUrl(store, "nm000001", facts(["nemar-ica"], undefined))).toBeNull();
     expect(
-      derivativeDatasetUrl(store, "nm000001", ["nemar-ica"], "open" as LicenseTier),
+      derivativeDatasetUrl(store, "nm000001", facts(["nemar-ica"], "open" as LicenseTier)),
     ).toBeNull();
   });
 
   it("reads the tier from the page's license: none or NoDerivatives links nothing", () => {
     const link = (license: string | null) =>
-      derivativeDatasetUrl(store, "nm000001", ["nemar-ica"], licenseTier(license));
+      derivativeDatasetUrl(store, "nm000001", facts(["nemar-ica"], licenseTier(license)));
     expect(link("CC-BY-4.0")).toBe(`${store}/nm000001/`);
     expect(link("CC0")).toBe(`${store}/nm000001/`);
     expect(link("CC-BY-NC-ND-4.0")).toBeNull();
@@ -115,8 +123,17 @@ describe("derivativeDatasetUrl", () => {
     expect(link("All rights reserved")).toBeNull();
   });
 
+  it("links nothing for an anonymous deposit or an unpublished dataset", () => {
+    const open = facts(["nemar-ica"], "attribution");
+    expect(derivativeDatasetUrl(store, "nm000001", open)).toBe(`${store}/nm000001/`);
+    expect(derivativeDatasetUrl(store, "nm000001", { ...open, anonymous: true })).toBeNull();
+    expect(derivativeDatasetUrl(store, "nm000001", { ...open, unpublished: true })).toBeNull();
+  });
+
   it("encodes the dataset id as one path segment", () => {
-    expect(derivativeDatasetUrl(store, "a/b", ["nemar-ica"], "public")).toBe(`${store}/a%2Fb/`);
+    expect(derivativeDatasetUrl(store, "a/b", facts(["nemar-ica"], "public"))).toBe(
+      `${store}/a%2Fb/`,
+    );
   });
 });
 
