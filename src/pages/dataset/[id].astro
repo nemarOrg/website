@@ -29,6 +29,7 @@ import {
   resolveDatasetPageStatus,
 } from "../../lib/data-api";
 import { resolveDataBase } from "../../lib/data-base";
+import { derivativeDatasetUrl, derivativeStoreBase } from "../../lib/derivative-store";
 import { splitModalities } from "../../lib/format";
 import { canonicalOriginFor } from "../../lib/host";
 import { datasetJsonLdScript } from "../../lib/jsonld";
@@ -261,6 +262,10 @@ const qualityRecipes = Object.keys(
 const qualityRecipe = qualityRecipes.includes("nemar-ica")
   ? "nemar-ica"
   : (qualityRecipes[0] ?? null);
+// The public derivative store: the dataset's folder list when its quality summary lists a recipe,
+// and the store the Recording quality panel links a recording's derivative in.
+const derivativeStore = derivativeStoreBase(resolveDataBase());
+const derivativeFiles = derivativeDatasetUrl(derivativeStore, id, qualityRecipes);
 const issuesUrl = githubUrl ? `${githubUrl}/issues` : null;
 const openneuroId = provenance.kind === "derived" ? (provenance.originalDatasetId ?? null) : null;
 const archiveUrl = selectedVersion ? archiveZipUrl(id, selectedVersion) : null;
@@ -413,7 +418,8 @@ Astro.response.headers.set(
               datasetId={id}
               version={selectedVersion}
               quality={readQualitySummary(metadata, id)}
-              recordingQuality={selectedVersion && qualityRecipe ? { recipe: qualityRecipe, dataBase: resolveDataBase() } : null}
+              recordingQuality={selectedVersion && qualityRecipe ? { recipe: qualityRecipe, dataBase: resolveDataBase(), store: derivativeStore } : null}
+              derivativeFiles={derivativeFiles}
             />
             {selectedVersion && (
               <>
