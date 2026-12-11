@@ -16,7 +16,9 @@ import DatasetQualitySummary from "./quality/DatasetQualitySummary.astro";
  * tab naming a hash prefix (`data-hash-prefix`) opens on a page loaded
  * with that hash (`lib/dataset-tabs.ts`).
  */
+import { DERIVATIVE_FILES_LABEL } from "../lib/derivative-store";
 import { HASH_PREFIX as QUALITY_HASH_PREFIX } from "../lib/quality-views/panel-model";
+import ExternalLink from "./ExternalLink.astro";
 import QualityPanel from "./quality/QualityPanel.astro";
 
 interface Props {
@@ -25,10 +27,18 @@ interface Props {
   /** The dataset quality summary as `readQualitySummary` read it; no tab when it shows nothing. */
   quality?: QualitySummary;
   /** The per-recording quality panel's recipe and data plane (website W6), or null for none. */
-  recordingQuality?: { recipe: string; dataBase: string } | null;
+  recordingQuality?: { recipe: string; dataBase: string; store?: string | null } | null;
+  /** The dataset's folder list on the public derivative store, or null for no link. */
+  derivativeFiles?: string | null;
 }
 
-const { datasetId, version, quality, recordingQuality = null } = Astro.props;
+const {
+  datasetId,
+  version,
+  quality,
+  recordingQuality = null,
+  derivativeFiles = null,
+} = Astro.props;
 const showQuality = quality !== undefined && quality.kind !== "none";
 // Per-dataset id prefix so multiple instances of this component on the
 // same page wouldn't collide on hardcoded tab/panel ids. Today only one
@@ -76,8 +86,15 @@ const idp = `dt-${datasetId}`;
 
   {recordingQuality && version && (
     <div class="dtabs__panel" role="tabpanel" id={`${idp}-panel-rq`} aria-labelledby={`${idp}-tab-rq`} hidden>
-      <QualityPanel datasetId={datasetId} version={version} recipe={recordingQuality.recipe} dataBase={recordingQuality.dataBase} />
+      <QualityPanel datasetId={datasetId} version={version} recipe={recordingQuality.recipe} dataBase={recordingQuality.dataBase} store={recordingQuality.store ?? null} />
     </div>
+  )}
+
+  {derivativeFiles && (
+    <p class="dtabs__files">
+      <ExternalLink href={derivativeFiles} class="dtabs__files-link">{DERIVATIVE_FILES_LABEL}</ExternalLink>
+      <span>computed from this dataset; each folder states the dataset's license and attribution.</span>
+    </p>
   )}
 </section>
 
@@ -223,6 +240,21 @@ const idp = `dt-${datasetId}`;
   }
   .dtabs__panel {
     padding: var(--space-5);
+  }
+  .dtabs__files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: baseline;
+    margin: 0;
+    padding: var(--space-3) var(--space-5);
+    border-block-start: 1px solid var(--color-border);
+    font-size: var(--fs-sm);
+    color: var(--color-fg-muted);
+  }
+  .dtabs__files-link {
+    color: var(--color-link);
+    font-weight: var(--fw-medium);
   }
   .dtabs__skeleton {
     color: var(--color-fg-subtle);

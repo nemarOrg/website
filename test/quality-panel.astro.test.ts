@@ -4,6 +4,8 @@
  * Recording quality tab and its panel exist only when the page names a recipe, the panel carries
  * the dataset, version, recipe and data plane the island reads, its tabs follow TABS with the
  * first selected and Other hidden, and without script it says it needs it.
+ * And the two Derivative files links: the dataset's folder list under the tabs when the page names
+ * one, and the panel's, which starts hidden and gets its address from a record's key in the browser.
  */
 
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
@@ -55,5 +57,51 @@ describe("the Recording quality tab", () => {
     });
     expect(html).not.toContain("data-quality-panel");
     expect(html).not.toContain("Recording quality");
+  });
+});
+
+describe("the derivative files links", () => {
+  it("links the dataset's folder list on the store when the page names one", async () => {
+    const html = await render({ derivativeFiles: "https://derivatives.nemar.org/nm000001/" });
+    const link =
+      /<a href="https:\/\/derivatives\.nemar\.org\/nm000001\/"[^>]*>([\s\S]*?)<\/a>/.exec(html);
+    expect(link?.[0]).toContain('target="_blank"');
+    expect(link?.[0]).toContain('rel="noopener noreferrer external"');
+    expect(link?.[1]).toContain("Derivative files");
+  });
+
+  it("links nothing when the page names no folder list", async () => {
+    const html = await render({ derivativeFiles: null });
+    expect(html).not.toContain("dtabs__files");
+  });
+
+  it("hands the panel the store, whose link starts hidden until a record names its key", async () => {
+    const html = await render({
+      recordingQuality: {
+        recipe: "nemar-ica",
+        dataBase: "https://data-test.nemar.org",
+        store: "https://derivatives-test.nemar.org",
+      },
+    });
+    const panel = /<section[^>]*data-quality-panel[^>]*>/.exec(html)?.[0] ?? "";
+    expect(panel).toContain('data-store="https://derivatives-test.nemar.org"');
+    const link = /<a[^>]*data-qp-files[^>]*>([^<]*)<\/a>/.exec(html);
+    expect(link?.[0]).toContain("hidden");
+    expect(link?.[0]).not.toContain("href");
+    expect(link?.[1]).toBe("Derivative files");
+    // Two links say "Derivative files"; the panel's names its recording for a screen reader.
+    expect(link?.[0]).toContain(
+      'aria-label="Derivative files of this recording (opens in a new tab)"',
+    );
+    expect(link?.[0]).toContain('target="_blank"');
+    expect(link?.[0]).toContain('rel="noopener noreferrer external"');
+  });
+
+  it("gives the panel no store when the page has none", async () => {
+    const html = await render({
+      recordingQuality: { recipe: "nemar-ica", dataBase: "https://data.example.invalid" },
+    });
+    const panel = /<section[^>]*data-quality-panel[^>]*>/.exec(html)?.[0] ?? "";
+    expect(panel).not.toContain("data-store");
   });
 });

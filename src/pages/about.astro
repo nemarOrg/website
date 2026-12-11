@@ -2,6 +2,15 @@
 import ExternalLink from "../components/ExternalLink.astro";
 import ThemeAwareFigure from "../components/ThemeAwareFigure.astro";
 import Base from "../layouts/Base.astro";
+import { resolveDataBase } from "../lib/data-base";
+import { derivativeStoreBase } from "../lib/derivative-store";
+
+// The public derivative store of this site's data plane (the staging store on staging); none on a
+// local data plane, where the paragraph names the production host without a link.
+const derivativeStore = derivativeStoreBase(resolveDataBase());
+const derivativeStoreHost = derivativeStore
+  ? new URL(derivativeStore).host
+  : "derivatives.nemar.org";
 ---
 
 <Base
@@ -206,6 +215,11 @@ import Base from "../layouts/Base.astro";
                 <td>a derived access layer, where conversion is available</td>
               </tr>
               <tr>
+                <th scope="row"><code>derivatives.nemar.org</code></th>
+                <td>browse and download the derivatives NEMAR computed from public datasets</td>
+                <td>the public derivative store</td>
+              </tr>
+              <tr>
                 <th scope="row"><code>docs.nemar.org</code></th>
                 <td>learn the contracts, commands, policies, and machine-facing routes</td>
                 <td>shared explanations and reference</td>
@@ -213,6 +227,18 @@ import Base from "../layouts/Base.astro";
             </tbody>
           </table>
         </div>
+        <p class="derivative-store" data-derivative-store>
+          {derivativeStore
+            ? <ExternalLink href={`${derivativeStore}/`}><code>{derivativeStoreHost}</code></ExternalLink>
+            : <code>{derivativeStoreHost}</code>}
+          holds the derivatives NEMAR's processing pipelines compute from public datasets, such as
+          the files behind a recording's quality views, one folder per derivative.
+          Anyone may browse and download them, without an account. Every folder states the source
+          dataset's license and attribution, which apply to the derivative too, so cite the dataset
+          when you reuse one. A folder labeled as an unreviewed canary comes from a trial
+          run that no one has reviewed yet. Datasets whose license forbids derivative works, or
+          whose license is unknown, have no public derivatives.
+        </p>
         <p class="section-link"><a href="https://docs.nemar.org/ecosystem/">Read the ecosystem overview in the docs →</a></p>
       </div>
     </section>
@@ -860,6 +886,17 @@ import Base from "../layouts/Base.astro";
   }
 
   .system-table code {
+    color: var(--brand-purple);
+  }
+
+  .derivative-store {
+    color: var(--color-fg-muted);
+    line-height: var(--lh-relaxed);
+    margin-block: var(--space-5) 0;
+    max-inline-size: 72ch;
+  }
+
+  .derivative-store code {
     color: var(--brand-purple);
   }
 

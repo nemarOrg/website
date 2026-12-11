@@ -29,13 +29,14 @@ import {
   resolveDatasetPageStatus,
 } from "../../lib/data-api";
 import { resolveDataBase } from "../../lib/data-base";
+import { derivativeDatasetUrl, derivativeStoreBase } from "../../lib/derivative-store";
 import { splitModalities } from "../../lib/format";
 import { canonicalOriginFor } from "../../lib/host";
 import { datasetJsonLdScript } from "../../lib/jsonld";
 import { detectProvenance } from "../../lib/provenance";
 import { readQualitySummary } from "../../lib/quality-views/dataset-summary";
 import { buildSignposting, signpostingLinkHeader } from "../../lib/signposting";
-import { modalityHref, zarrTag } from "../../lib/tags";
+import { licenseTier, modalityHref, zarrTag } from "../../lib/tags";
 import { buildUseThisData, markdownMirrorUrl } from "../../lib/use-this-data";
 import { zarrBase } from "../../lib/zarr-base";
 
@@ -261,6 +262,16 @@ const qualityRecipes = Object.keys(
 const qualityRecipe = qualityRecipes.includes("nemar-ica")
   ? "nemar-ica"
   : (qualityRecipes[0] ?? null);
+// The public derivative store: the dataset's folder list when its quality summary lists a recipe,
+// and the store the Recording quality panel links a recording's derivative in.
+const derivativeStore = derivativeStoreBase(resolveDataBase());
+// Only for a published, named dataset of an open license tier: the store lists nothing else.
+const derivativeFiles = derivativeDatasetUrl(derivativeStore, id, {
+  recipes: qualityRecipes,
+  tier: licenseTier(enrichedMetadata.license),
+  anonymous: anonymousDeposit,
+  unpublished,
+});
 const issuesUrl = githubUrl ? `${githubUrl}/issues` : null;
 const openneuroId = provenance.kind === "derived" ? (provenance.originalDatasetId ?? null) : null;
 const archiveUrl = selectedVersion ? archiveZipUrl(id, selectedVersion) : null;
@@ -413,7 +424,8 @@ Astro.response.headers.set(
               datasetId={id}
               version={selectedVersion}
               quality={readQualitySummary(metadata, id)}
-              recordingQuality={selectedVersion && qualityRecipe ? { recipe: qualityRecipe, dataBase: resolveDataBase() } : null}
+              recordingQuality={selectedVersion && qualityRecipe ? { recipe: qualityRecipe, dataBase: resolveDataBase(), store: derivativeStore } : null}
+              derivativeFiles={derivativeFiles}
             />
             {selectedVersion && (
               <>
