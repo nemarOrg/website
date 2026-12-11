@@ -8,6 +8,9 @@ import { derivativeStoreBase } from "../lib/derivative-store";
 // The public derivative store of this site's data plane (the staging store on staging); none on a
 // local data plane, where the paragraph names the production host without a link.
 const derivativeStore = derivativeStoreBase(resolveDataBase());
+const derivativeStoreHost = derivativeStore
+  ? new URL(derivativeStore).host
+  : "derivatives.nemar.org";
 ---
 
 <Base
@@ -212,6 +215,11 @@ const derivativeStore = derivativeStoreBase(resolveDataBase());
                 <td>a derived access layer, where conversion is available</td>
               </tr>
               <tr>
+                <th scope="row"><code>derivatives.nemar.org</code></th>
+                <td>browse and download the derivatives NEMAR computed from public datasets</td>
+                <td>the public derivative store</td>
+              </tr>
+              <tr>
                 <th scope="row"><code>docs.nemar.org</code></th>
                 <td>learn the contracts, commands, policies, and machine-facing routes</td>
                 <td>shared explanations and reference</td>
@@ -221,8 +229,8 @@ const derivativeStore = derivativeStoreBase(resolveDataBase());
         </div>
         <p class="derivative-store" data-derivative-store>
           {derivativeStore
-            ? <a href={`${derivativeStore}/`}><code>{new URL(derivativeStore).host}</code></a>
-            : <code>derivatives.nemar.org</code>}
+            ? <ExternalLink href={`${derivativeStore}/`}><code>{derivativeStoreHost}</code></ExternalLink>
+            : <code>{derivativeStoreHost}</code>}
           holds the derivatives NEMAR's processing pipelines compute from public datasets, such as
           the files behind a recording's quality views, one folder per derivative.
           Anyone may browse and download them, without an account. Every folder states the source
