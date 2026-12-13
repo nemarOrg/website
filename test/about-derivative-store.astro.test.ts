@@ -25,6 +25,9 @@ describe("the about page's derivative store paragraph", () => {
     expect(p).toMatch(/<code[^>]*>derivatives\.nemar\.org<\/code>/);
     expect(p).toContain('href="https://derivatives.nemar.org/"');
     expect(p).toContain("unreviewed canary");
+    // The store holds a direct run's products, not every pipeline derivative.
+    expect(p).toContain("direct processing runs");
+    expect(p).toContain("not every derivative");
   });
 
   it("names and links the staging store on staging", async () => {

@@ -216,7 +216,7 @@ const derivativeStoreHost = derivativeStore
               </tr>
               <tr>
                 <th scope="row"><code>derivatives.nemar.org</code></th>
-                <td>browse and download the derivatives NEMAR computed from public datasets</td>
+                <td>browse and download the products of NEMAR's direct processing runs on public datasets</td>
                 <td>the public derivative store</td>
               </tr>
               <tr>
@@ -231,8 +231,9 @@ const derivativeStoreHost = derivativeStore
           {derivativeStore
             ? <ExternalLink href={`${derivativeStore}/`}><code>{derivativeStoreHost}</code></ExternalLink>
             : <code>{derivativeStoreHost}</code>}
-          holds the derivatives NEMAR's processing pipelines compute from public datasets, such as
-          the files behind a recording's quality views, one folder per derivative.
+          holds the products of NEMAR's direct processing runs on public datasets, the runs that
+          upload what they compute straight into this public store, one folder per derivative.
+          It is not every derivative NEMAR's pipelines compute: products kept elsewhere are not listed here.
           Anyone may browse and download them, without an account. Every folder states the source
           dataset's license and attribution, which apply to the derivative too, so cite the dataset
           when you reuse one. A folder labeled as an unreviewed canary comes from a trial
