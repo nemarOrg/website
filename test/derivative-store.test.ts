@@ -6,13 +6,16 @@
  * by its key (in the Recording quality panel, from the record captured from the real quality route).
  */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   DERIVATIVE_FILES_LABEL,
   OPEN_LICENSE_TIERS,
   derivativeDatasetUrl,
   derivativeKeyUrl,
   derivativeStoreBase,
+  forgetListedDerivatives,
+  listedDerivativeKeys,
+  readListedKeys,
 } from "../src/lib/derivative-store";
 import { licenseTier } from "../src/lib/tags";
 import { LICENSE_TIERS, type LicenseTier } from "../src/lib/types";
@@ -156,5 +159,84 @@ describe("derivativeKeyUrl", () => {
 
   it("says Derivative files", () => {
     expect(DERIVATIVE_FILES_LABEL).toBe("Derivative files");
+  });
+});
+
+describe("the store's listing of a dataset", () => {
+  const store = "https://derivatives-test.nemar.org";
+  const key = record.derivative.key;
+  /** A `/<dataset id>/` answer in the shape of nemar-cli's `DerivativeHostDatasetAnswer`. */
+  const listing = (datasetId: string, keys: readonly string[]) => ({
+    format: "nemar.derivative-host-dataset.v1",
+    dataset_id: datasetId,
+    folders: keys.map((k, i) => ({
+      folder: `nemar-floor-1.0.0-b5-v1.0.0-${i}`,
+      recipe: "nemar-floor",
+      key: k,
+      href: `/${datasetId}/f${i}/`,
+    })),
+  });
+  /** A fetch answering one response (or throwing), and recording what was asked. */
+  const answering = (answer: () => Response, asked: { url: string; init?: RequestInit }[]) =>
+    (async (input: RequestInfo | URL, init?: RequestInit) => {
+      asked.push({ url: String(input), init });
+      return answer();
+    }) as typeof fetch;
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+  afterEach(() => forgetListedDerivatives());
+
+  it("reads the keys of a listing of the dataset", () => {
+    expect(readListedKeys(listing("nm000001", [key]), "nm000001")).toEqual(new Set([key]));
+    expect(readListedKeys(listing("nm000001", []), "nm000001")).toEqual(new Set());
+  });
+
+  it("reads nothing from another format, another dataset or a malformed key", () => {
+    expect(readListedKeys(listing("nm000002", [key]), "nm000001")).toBeNull();
+    expect(
+      readListedKeys(
+        { ...listing("nm000001", [key]), format: "nemar.derivative-host-folder.v1" },
+        "nm000001",
+      ),
+    ).toBeNull();
+    expect(readListedKeys(listing("nm000001", [`${key.slice(1)}A`]), "nm000001")).toBeNull();
+    expect(readListedKeys({ ...listing("nm000001", []), folders: null }, "nm000001")).toBeNull();
+    expect(readListedKeys(null, "nm000001")).toBeNull();
+    expect(readListedKeys("listing", "nm000001")).toBeNull();
+  });
+
+  it("asks the store's dataset listing for JSON, without credentials, once a page", async () => {
+    const asked: { url: string; init?: RequestInit }[] = [];
+    const fetchImpl = answering(() => json(listing("nm000001", [key])), asked);
+    expect(await listedDerivativeKeys(store, "nm000001", fetchImpl)).toEqual(new Set([key]));
+    expect(await listedDerivativeKeys(store, "nm000001", fetchImpl)).toEqual(new Set([key]));
+    expect(asked.map((a) => a.url)).toEqual([`${store}/nm000001/`]);
+    expect(new Headers(asked[0].init?.headers).get("Accept")).toBe("application/json");
+    expect(asked[0].init?.credentials).toBe("omit");
+  });
+
+  it("knows the store lists nothing when it answers not_found", async () => {
+    const fetchImpl = answering(() => json({ error: "not_found" }, 404), []);
+    expect(await listedDerivativeKeys(store, "nm000001", fetchImpl)).toEqual(new Set());
+  });
+
+  it("does not know, and asks again later, on an error, a network failure or another body", async () => {
+    for (const answer of [
+      () => json({ error: "unavailable" }, 503),
+      () => json({ error: "store_error" }, 502),
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+      () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }),
+      () => json(listing("nm000002", [key])),
+    ]) {
+      const asked: { url: string }[] = [];
+      const fetchImpl = answering(answer, asked);
+      expect(await listedDerivativeKeys(store, "nm000001", fetchImpl)).toBeNull();
+      await Promise.resolve();
+      expect(await listedDerivativeKeys(store, "nm000001", fetchImpl)).toBeNull();
+      expect(asked.length).toBe(2);
+    }
   });
 });
