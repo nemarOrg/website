@@ -4,8 +4,9 @@
  * Recording quality tab and its panel exist only when the page names a recipe, the panel carries
  * the dataset, version, recipe and data plane the island reads, its tabs follow TABS with the
  * first selected and Other hidden, and without script it says it needs it.
- * And the two Derivative files links: the dataset's folder list under the tabs when the page names
- * one, and the panel's, which starts hidden and gets its address from a record's key in the browser.
+ * And the two Derivative files links, both rendered hidden: the dataset's folder list under the tabs
+ * when the page names one, shown in the browser once the store's listing names a folder, and the
+ * panel's, which gets its address from a record's key once the listing names that key.
  */
 
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
@@ -61,8 +62,18 @@ describe("the Recording quality tab", () => {
 });
 
 describe("the derivative files links", () => {
-  it("links the dataset's folder list on the store when the page names one", async () => {
-    const html = await render({ derivativeFiles: "https://derivatives.nemar.org/nm000001/" });
+  it("renders the dataset's folder list hidden, for the browser to show once the store lists a folder", async () => {
+    const html = await render({
+      derivativeFiles: {
+        href: "https://derivatives.nemar.org/nm000001/",
+        store: "https://derivatives.nemar.org",
+      },
+    });
+    const holder = /<p[^>]*class="dtabs__files"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(holder).toMatch(/\shidden[\s>]/);
+    expect(holder).toContain("data-derivative-files");
+    expect(holder).toContain('data-store="https://derivatives.nemar.org"');
+    expect(holder).toContain('data-dataset="nm000001"');
     const link =
       /<a href="https:\/\/derivatives\.nemar\.org\/nm000001\/"[^>]*>([\s\S]*?)<\/a>/.exec(html);
     expect(link?.[0]).toContain('target="_blank"');

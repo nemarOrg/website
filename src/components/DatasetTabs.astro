@@ -28,8 +28,11 @@ interface Props {
   quality?: QualitySummary;
   /** The per-recording quality panel's recipe and data plane (website W6), or null for none. */
   recordingQuality?: { recipe: string; dataBase: string; store?: string | null } | null;
-  /** The dataset's folder list on the public derivative store, or null for no link. */
-  derivativeFiles?: string | null;
+  /**
+   * The dataset's folder list on the public derivative store, or null for no link. Rendered hidden;
+   * the browser shows it only once the store's listing of the dataset names a folder.
+   */
+  derivativeFiles?: { href: string; store: string } | null;
 }
 
 const {
@@ -91,8 +94,8 @@ const idp = `dt-${datasetId}`;
   )}
 
   {derivativeFiles && (
-    <p class="dtabs__files">
-      <ExternalLink href={derivativeFiles} class="dtabs__files-link">{DERIVATIVE_FILES_LABEL}</ExternalLink>
+    <p class="dtabs__files" hidden data-derivative-files data-store={derivativeFiles.store} data-dataset={datasetId}>
+      <ExternalLink href={derivativeFiles.href} class="dtabs__files-link">{DERIVATIVE_FILES_LABEL}</ExternalLink>
       <span>computed from this dataset; each folder states the dataset's license and attribution.</span>
     </p>
   )}
@@ -103,6 +106,7 @@ const idp = `dt-${datasetId}`;
   import { renderSexDonutSvg } from "../lib/render-sex-donut";
   import { renderAgeGenderStackedSvg } from "../lib/render-age-gender";
   import { bindTablist } from "../lib/dataset-tabs";
+  import { listedDerivativeKeys } from "../lib/derivative-store";
 
   function escapeHtml(s: string): string {
     return s
@@ -182,6 +186,15 @@ const idp = `dt-${datasetId}`;
     .querySelectorAll<HTMLElement>('.dtabs__list[role="tablist"]')
     .forEach((list) => bindTablist(list));
   document.querySelectorAll<HTMLElement>("[data-demo-defer]").forEach((el) => void hydrateDemographics(el));
+  // The dataset's Derivative files link: shown only when the store lists a folder of the dataset
+  // (it lists a direct run's derivatives only); hidden while unknown or when the listing fails.
+  document.querySelectorAll<HTMLElement>("[data-derivative-files]").forEach((el) => {
+    const { store, dataset } = el.dataset;
+    if (!store || !dataset) return;
+    void listedDerivativeKeys(store, dataset).then((keys) => {
+      el.hidden = !keys || keys.size === 0;
+    });
+  });
 </script>
 
 <style is:global>
@@ -251,6 +264,9 @@ const idp = `dt-${datasetId}`;
     border-block-start: 1px solid var(--color-border);
     font-size: var(--fs-sm);
     color: var(--color-fg-muted);
+  }
+  .dtabs__files[hidden] {
+    display: none;
   }
   .dtabs__files-link {
     color: var(--color-link);
