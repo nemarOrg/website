@@ -13,7 +13,6 @@
  * of three states (`quality-api.ts`): none, not on this server yet, or failed with a word.
  */
 
-import { derivativeKeyUrl, listedDerivativeKeys } from "../derivative-store";
 import { drawView, mapKeeper, sayFailed } from "./draw-view";
 import { attachExport } from "./export-hook";
 import type { SensorFieldModel, ViewDecl } from "./model";
@@ -73,7 +72,7 @@ export interface PanelHandle {
 }
 
 export function mountQualityPanel(config: PanelConfig, deps: PanelDeps = {}): PanelHandle {
-  const { root, datasetId, recipe, base } = config;
+  const { root, datasetId, recipe, base, store } = config;
   const doc = root.ownerDocument;
   const client = deps.client ?? sharedSensorFieldClient;
   const storage = deps.storage ?? (() => globalThis.localStorage ?? null);
@@ -87,24 +86,6 @@ export function mountQualityPanel(config: PanelConfig, deps: PanelDeps = {}): Pa
     if (!filesLink) return;
     filesLink.removeAttribute("href");
     filesLink.hidden = true;
-  };
-  /**
-   * Link the files of the derivative on show on the public store, only once the store's listing of
-   * the dataset names its key: the store lists only some derivatives (a direct run's), so a record
-   * alone does not say its folder is there. Hidden with no record, no store, while the listing is
-   * being read, when it cannot be read, or when it does not name the key.
-   */
-  const linkFiles = async (r: QualityRecord | null): Promise<void> => {
-    hideFiles();
-    const store = config.store ?? null;
-    if (!filesLink || !r || !store) return;
-    const href = derivativeKeyUrl(store, r.derivative.key);
-    if (!href) return;
-    const listed = await listedDerivativeKeys(store, datasetId, deps.fetch);
-    // Another recording may be on show by now; its own call decides its link.
-    if (record !== r || !listed?.has(r.derivative.key)) return;
-    filesLink.href = href;
-    filesLink.hidden = false;
   };
   const tabs = new Map<TabId, HTMLButtonElement>();
   const panels = new Map<TabId, HTMLElement>();
@@ -293,10 +274,24 @@ export function mountQualityPanel(config: PanelConfig, deps: PanelDeps = {}): Pa
       return;
     }
     record = outcome.record;
-    void linkFiles(record);
     void say(null);
     tabs.get("other")!.hidden = !viewsByTab(record.views as never).get("other")?.length;
     await activate(tabOfKey(key), write);
+    if (filesLink && store && !signal.aborted) {
+      // The recording's views draw before the optional store lookup begins.
+      void import("./derivative-files").then(
+        ({ showDerivativeFiles }) =>
+          showDerivativeFiles(
+            filesLink,
+            store,
+            datasetId,
+            outcome.record.derivative.key,
+            signal,
+            deps.fetch,
+          ),
+        () => undefined,
+      );
+    }
   }
 
   async function route(hash: string): Promise<void> {
