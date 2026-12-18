@@ -38,6 +38,7 @@ import {
   PIPELINE_LABELS,
   PIPELINE_MARK_WORDS,
   completeLine,
+  interruptedLine,
   summaryText,
 } from "./compute-pipeline-labels";
 import { displaySafeLine } from "./mail-display";
@@ -67,6 +68,11 @@ const STATUS_STYLE: Readonly<Record<string, { tone: BadgeTone; icon: IconName }>
   stalled: { tone: "warning", icon: "warn" },
   finished: { tone: "success", icon: "ok" },
   failed: { tone: "danger", icon: "error" },
+  // An interruption is the platform's failure, not the dataset's: a warning, never `failed`'s danger.
+  interrupted: { tone: "warning", icon: "warn" },
+  // Automatic retry paused after repeated interruptions, held at this dataset and recipe version
+  // until a new version of either or an admin's rerun.
+  held: { tone: "warning", icon: "warn" },
 };
 
 /** The pill for a row's status. */
@@ -83,6 +89,13 @@ const MARK_STYLE: Readonly<
   passed: { code: "", tone: "success", icon: "ok", spoken: PIPELINE_MARK_WORDS.passed },
   failed: { code: "F", tone: "danger", icon: "error", spoken: PIPELINE_MARK_WORDS.failed },
   skipped: { code: "x", tone: "neutral", icon: "neutral", spoken: PIPELINE_MARK_WORDS.skipped },
+  interrupted: {
+    code: "I",
+    tone: "warning",
+    icon: "warn",
+    spoken: PIPELINE_MARK_WORDS.interrupted,
+  },
+  held: { code: "H", tone: "warning", icon: "warn", spoken: PIPELINE_MARK_WORDS.held },
   running: { code: "R", tone: "info", icon: "progress", spoken: PIPELINE_MARK_WORDS.running },
   stalled: { code: "S", tone: "warning", icon: "warn", spoken: PIPELINE_MARK_WORDS.stalled },
   waiting: { code: "W", tone: "neutral", icon: "progress", spoken: PIPELINE_MARK_WORDS.waiting },
@@ -99,7 +112,7 @@ const MARK_STYLE: Readonly<
 export interface CellView {
   /** `passed/total`, or empty when the cell has no counts. */
   readonly counts: string;
-  /** The CLI's code: `F3`, `x`, `R`, `S`, `W`, `P`, `?`, `-`, nothing for passed, or the raw word. */
+  /** The CLI's code: `F3`, `I`, `H`, `x`, `R`, `S`, `W`, `P`, `?`, `-`, nothing for passed, or the raw word. */
   readonly code: string;
   readonly tone: BadgeTone;
   readonly icon: IconName;
@@ -355,15 +368,24 @@ export function gridChips(
 // Coverage cards
 // ---------------------------------------------------------------------------
 
-/** Failed and ended runs over a trend. */
-export function trendSums(trend: readonly PipelineTrendPoint[]): { failed: number; ended: number } {
+/**
+ * A trend's totals. `failed` excludes interruptions when the Worker reports `interrupted` (an older
+ * Worker's failures include them); `interrupted` is `null` when no day reports it, never 0.
+ */
+export function trendSums(trend: readonly PipelineTrendPoint[]): {
+  failed: number;
+  ended: number;
+  interrupted: number | null;
+} {
   let failed = 0;
   let ended = 0;
+  let interrupted: number | null = null;
   for (const p of trend) {
     failed += p.value;
     ended += p.total;
+    if (p.interrupted !== undefined) interrupted = (interrupted ?? 0) + p.interrupted;
   }
-  return { failed, ended };
+  return { failed, ended, interrupted };
 }
 
 function percent(part: number, whole: number): string | null {
@@ -371,9 +393,8 @@ function percent(part: number, whole: number): string | null {
   return `${Math.round((part / whole) * 1000) / 10}%`;
 }
 
-/** A coverage card's KPI, linked to its grid. */
+/** A coverage card's KPI, linked to its grid when the release offers the recipe. */
 export interface PipelineCardSpec extends KpiSpec {
-  readonly href: string;
   readonly placeholder: boolean;
   /** The recipe's raw name, for its links. */
   readonly recipe: string;
@@ -382,7 +403,24 @@ export interface PipelineCardSpec extends KpiSpec {
 }
 
 function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
-  const recipe = displaySafeLine(c.recipe);
+  const tile = {
+    key: `pipeline.${c.recipe}`,
+    label: `${displaySafeLine(c.recipe)} coverage`,
+    delta: null,
+    anchor: null,
+    recipe: c.recipe,
+  };
+  if (!c.offered) {
+    return {
+      ...tile,
+      value: PIPELINE_LABELS.notOffered,
+      muted: true,
+      context: [],
+      spark: null,
+      placeholder: false,
+      statuses: [],
+    };
+  }
   const version = displaySafeLine(c.recipe_version);
   const sums = trendSums(c.trend);
   const context: string[] = [];
@@ -391,18 +429,22 @@ function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
     context.push(`${c.covered} of ${c.eligible} eligible datasets at recipe version ${version}`);
     context.push(completeLine(c.complete, c.covered_any_version));
   }
-  const problems = (["failed", "stalled", "running"] as const)
+  // `held` sits beside the failures: a held dataset is not retried automatically at this dataset
+  // and recipe version until a new version of either or an admin's rerun.
+  const problems = (["failed", "interrupted", "held", "stalled", "running"] as const)
     .map((w) => [w, c.by_status[w] ?? 0] as const)
     .filter(([, n]) => n > 0)
     .map(([w, n]) => `${w} ${n}`);
   if (problems.length > 0) context.push(`now: ${problems.join(", ")}`);
   context.push(`${sums.failed} failed of ${sums.ended} ended in ${days} days`);
+  if (sums.interrupted !== null) {
+    context.push(interruptedLine(sums.interrupted, days));
+  }
   return {
-    key: `pipeline.${c.recipe}`,
-    label: `${recipe} coverage`,
+    ...tile,
+    href: gridHref(c.recipe),
     value: pct ?? PIPELINE_LABELS.noEligible,
     muted: pct === null,
-    delta: null,
     context,
     spark:
       c.trend.length > 1
@@ -413,35 +455,35 @@ function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
             cadence: "daily",
           }
         : null,
-    anchor: null,
-    href: gridHref(c.recipe),
     placeholder: c.placeholder,
-    recipe: c.recipe,
     statuses: statusCounts(c.by_status),
   };
 }
 
-/** One card per recipe; the overview leaves placeholder recipes out, the landing page keeps them. */
+/** Both pages show unoffered recipes. Only the landing page shows placeholders. */
 export function pipelineCoverageCards(
   res: PipelineCoverage,
   options: { placeholders: boolean },
 ): PipelineCardSpec[] {
   return res.recipes
-    .filter((c) => options.placeholders || !c.placeholder)
+    .filter((c) => options.placeholders || !c.offered || !c.placeholder)
     .map((c) => card(c, res.days));
 }
 
 /**
- * The status counts of a summary in grid order, then any word this build does not know. Only a known
- * word may become a filter link (`known`): an unknown one is the Worker's word and is shown as text.
+ * The status counts of a summary in grid order (the words the Worker counted), then any word this
+ * build does not know. Only a known word may become a filter link (`known`): an unknown one is the
+ * Worker's word and is shown as text.
  */
 export function statusCounts(
   byStatus: Readonly<Record<string, number>>,
 ): { word: string; count: number; known: boolean }[] {
   const has = (w: string) => Object.hasOwn(byStatus, w);
-  const known = COMPUTE_PIPELINE_GRID_STATUSES.map((w) => ({
+  // Unlike the CLI's `?? 0`, a word missing from `by_status` is left out, never shown as 0. Every
+  // Worker zero-fills the words it knows, so only a word newer than the Worker is ever missing.
+  const known = COMPUTE_PIPELINE_GRID_STATUSES.filter(has).map((w) => ({
     word: w as string,
-    count: has(w) ? byStatus[w] : 0,
+    count: byStatus[w],
     known: true,
   }));
   const extra = Object.keys(byStatus)

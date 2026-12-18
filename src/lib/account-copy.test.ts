@@ -6,6 +6,7 @@ import {
   WHY_MAX_CHARS,
   WHY_MIN_CHARS,
 } from "./account-tier";
+import { COLLABORATOR_ATTESTATION_VERSION } from "./collaborator-attestation";
 
 const ENTRIES = Object.entries(ACCOUNT_COPY) as Array<[AccountCopyKey, string]>;
 
@@ -220,6 +221,41 @@ describe("collaborator and recovery copy (nemar-cli epic #2910 at d60448961)", (
         expect(address, key).toBe("support@nemar.org");
       }
     }
+  });
+});
+
+describe("the collaborator attestation and access copy (nemar-cli #1016)", () => {
+  const KEYS = [
+    "collaborator.attestation.text",
+    "collaborator.attestation.required",
+    "collaborator.access.differs",
+    "collaborator.access.missing",
+    "collaborator.access.read_only",
+    "collaborator.access.github_owed",
+    "collaborator.access.owner_fixed",
+    "collaborator.access.change_forbidden",
+    "collaborator.invite.grant_removed",
+  ] as const;
+
+  it("has every key, each a non-empty sentence with no placeholder", () => {
+    for (const key of KEYS) {
+      expect(Object.hasOwn(ACCOUNT_COPY, key), key).toBe(true);
+      expect(ACCOUNT_COPY[key].trim().length, key).toBeGreaterThan(0);
+      expect(ACCOUNT_COPY[key], key).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it("is the text the attestation version names", async () => {
+    // nemar-cli pins the same digest per version (test/account-copy-parity.test.ts): a changed
+    // sentence is a new attestation and needs a new COLLABORATOR_ATTESTATION_VERSION, on both sides.
+    const DIGESTS: Record<string, string> = {
+      "2026-12-1": "e01f3dc50ee94e529aa4f0555c3dfe80dda3615c000573991672fd9c8eadc187",
+    };
+    const bytes = new TextEncoder().encode(ACCOUNT_COPY["collaborator.attestation.text"]);
+    const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    expect(digest).toBe(DIGESTS[COLLABORATOR_ATTESTATION_VERSION]);
   });
 });
 

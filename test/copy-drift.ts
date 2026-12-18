@@ -146,3 +146,35 @@ export function compareCopy(
 export function formatDifference(diff: CopyDifference): string {
   return `${diff.key}\n    website:   ${diff.ours}\n    nemar-cli: ${diff.contract}`;
 }
+
+/**
+ * `export const NAME = "value";` (an optional type annotation, double quotes) -> the value; undefined
+ * when absent or not a plain string literal. Comments are dropped first (`stripComments`), so a value
+ * quoted in prose is never read. Used for the constants a copy names, such as nemar-cli's
+ * `COLLABORATOR_ATTESTATION_VERSION`, which sit in a contract file beside the copy.
+ */
+export function extractStringConstant(source: string, name: string): string | undefined {
+  const m = stripComments(source).match(
+    new RegExp(String.raw`export\s+const\s+${name}\s*(?::[^=]+)?=\s*"((?:[^"\\\n]|\\.)*)"\s*;`),
+  );
+  return m ? (JSON.parse(`"${m[1]}"`) as string) : undefined;
+}
+
+/**
+ * `export const NAME = ["a", "b"] as const;` (`as const` optional) -> the strings in order;
+ * undefined when absent or when any element is not a plain double-quoted literal.
+ */
+export function extractStringArrayConstant(source: string, name: string): string[] | undefined {
+  const m = stripComments(source).match(
+    new RegExp(
+      String.raw`export\s+const\s+${name}\s*(?::[^=]+)?=\s*\[([^\]]*)\]\s*(?:as\s+const\s*)?;`,
+    ),
+  );
+  if (!m) return undefined;
+  const items = m[1]
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+  if (!items.every((item) => /^"(?:[^"\\\n]|\\.)*"$/.test(item))) return undefined;
+  return items.map((item) => JSON.parse(item) as string);
+}

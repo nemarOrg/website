@@ -1,11 +1,15 @@
 ---
+import { accountCopy } from "../lib/account-copy";
+
 interface Props {
   datasetId: string;
 }
 const { datasetId } = Astro.props;
+// The statement the checkbox attests to, announced with it (one form per page, but unique anyway).
+const attestationId = `invite-attestation-${datasetId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
 ---
 
-<form class="invite-form" data-invite-form data-dataset-id={datasetId}>
+<form class="invite-form" data-invite-form data-dataset-id={datasetId} autocomplete="off">
   <label class="invite-form__field">
     <span class="invite-form__label">Invite by username</span>
     <input
@@ -21,16 +25,41 @@ const { datasetId } = Astro.props;
       required
     />
   </label>
-  <button type="submit" class="invite-form__submit" data-invite-submit>Invite</button>
+  <fieldset class="invite-form__access">
+    <legend class="invite-form__label">Access</legend>
+    <label class="invite-form__choice">
+      <input type="radio" name="access" value="read" checked autocomplete="off" data-invite-access />
+      Read (download)
+    </label>
+    <label class="invite-form__choice">
+      <input type="radio" name="access" value="write" autocomplete="off" data-invite-access />
+      Write (upload; needs their own service access)
+    </label>
+  </fieldset>
+  <p class="invite-form__attestation" id={attestationId} data-invite-attestation-text>
+    {accountCopy("collaborator.attestation.text")}
+  </p>
+  <label class="invite-form__choice">
+    <input
+      type="checkbox"
+      name="attest"
+      required
+      autocomplete="off"
+      aria-describedby={attestationId}
+      data-invite-attest
+    />
+    I attest to this
+  </label>
+  <!-- Disabled until the attestation box is checked; the handler also refuses to send without it. -->
+  <button type="submit" class="invite-form__submit" data-invite-submit disabled>Invite</button>
   <p class="invite-form__status" role="status" data-invite-status hidden></p>
 </form>
 
 <style>
   .invite-form {
     display: grid;
-    grid-template-columns: 1fr auto;
     gap: var(--space-3);
-    align-items: end;
+    justify-items: start;
     background: var(--color-bg-elevated);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
@@ -39,6 +68,31 @@ const { datasetId } = Astro.props;
   .invite-form__field {
     display: grid;
     gap: var(--space-2);
+    justify-self: stretch;
+  }
+  .invite-form__access {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .invite-form__access legend {
+    padding: 0;
+    margin-block-end: var(--space-2);
+  }
+  .invite-form__choice {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    font-size: var(--fs-sm);
+    color: var(--color-fg);
+  }
+  .invite-form__attestation {
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--color-fg-muted);
+    max-inline-size: 70ch;
   }
   .invite-form__label {
     font-size: var(--fs-sm);
@@ -74,10 +128,12 @@ const { datasetId } = Astro.props;
   }
   .invite-form__submit[disabled] {
     opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .invite-form__submit[aria-busy="true"] {
     cursor: progress;
   }
   .invite-form__status {
-    grid-column: 1 / -1;
     margin: 0;
     font-size: var(--fs-sm);
   }
@@ -87,73 +143,38 @@ const { datasetId } = Astro.props;
   .invite-form__status[data-tone="success"] {
     color: var(--color-success);
   }
-  @media (max-width: 640px) {
-    .invite-form {
-      grid-template-columns: 1fr;
-    }
-  }
 </style>
 
 <script>
-  import { DashboardApiError } from "../lib/dashboard-api";
-  import { inviteCollaborator, inviteOutcomeSentence } from "../lib/collaborators-api";
-
-  const FRIENDLY: Record<string, string> = {
-    not_invitable: "Couldn't invite this user.",
-    forbidden: "Only the owner or an admin can invite collaborators.",
-    missing_field: "Enter a username before submitting.",
-    not_found: "Dataset not found.",
-    internal_error: "Server error. Try again in a moment.",
-  };
+  import { inviteCollaborator } from "../lib/collaborators-api";
+  import { wireInviteForm } from "../lib/invite-form";
 
   document.querySelectorAll<HTMLFormElement>("[data-invite-form]").forEach((form) => {
     const datasetId = form.dataset.datasetId ?? "";
-    const usernameEl = form.querySelector<HTMLInputElement>("[data-invite-username]");
-    const submitBtn = form.querySelector<HTMLButtonElement>("[data-invite-submit]");
-    const statusEl = form.querySelector<HTMLElement>("[data-invite-status]");
-
-    function showStatus(message: string, tone: "error" | "success"): void {
-      if (!statusEl) return;
-      statusEl.textContent = message;
-      statusEl.dataset.tone = tone;
-      statusEl.hidden = false;
+    const username = form.querySelector<HTMLInputElement>("[data-invite-username]");
+    const attest = form.querySelector<HTMLInputElement>("[data-invite-attest]");
+    const submit = form.querySelector<HTMLButtonElement>("[data-invite-submit]");
+    if (!datasetId || !username || !attest || !submit) {
+      // Never a native submit, which would put the form's fields in the URL.
+      form.addEventListener("submit", (e) => e.preventDefault());
+      return;
     }
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!datasetId || !usernameEl || !submitBtn) return;
-      const username = usernameEl.value.trim();
-      if (username.length === 0) {
-        showStatus("Enter a username before submitting.", "error");
-        return;
-      }
-      submitBtn.disabled = true;
-      if (statusEl) statusEl.hidden = true;
-      try {
-        const result = await inviteCollaborator(datasetId, username);
-        // What the invite did on GitHub, from the answer's `code` (collaborator.invite.*); an
-        // older backend sends no code and keeps the old line.
-        const outcome = inviteOutcomeSentence(result.code, result.message);
-        showStatus(
-          outcome ? `${outcome} The list will refresh.` : `Invited ${username}. The list will refresh.`,
-          "success",
-        );
-        usernameEl.value = "";
+    // The listeners, the reset of restored state and the submit are all in wireInviteForm.
+    wireInviteForm(
+      {
+        form,
+        page: window,
+        username,
+        accessRadios: [...form.querySelectorAll<HTMLInputElement>("[data-invite-access]")],
+        attest,
+        submit,
+        status: form.querySelector<HTMLElement>("[data-invite-status]"),
+      },
+      {
+        send: (name, grant) => inviteCollaborator(datasetId, name, grant),
         // Soft refresh: simplest way to update the list reliably.
-        setTimeout(() => location.reload(), 600);
-      } catch (err) {
-        const outcome =
-          err instanceof DashboardApiError ? inviteOutcomeSentence(err.code) : undefined;
-        const friendly = outcome
-          ? outcome
-          : err instanceof DashboardApiError && err.code && Object.hasOwn(FRIENDLY, err.code)
-            ? FRIENDLY[err.code]
-            : err instanceof Error
-              ? err.message
-              : "Invite failed.";
-        showStatus(friendly, "error");
-        submitBtn.disabled = false;
-      }
-    });
+        reload: () => setTimeout(() => location.reload(), 600),
+      },
+    );
   });
 </script>

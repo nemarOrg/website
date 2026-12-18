@@ -47,6 +47,8 @@ export interface PanelConfig {
   readonly recipe: string;
   /** The data plane's origin. */
   readonly base: string;
+  /** The public derivative store's origin, or null (or absent): no link to a derivative's files. */
+  readonly store?: string | null;
 }
 
 export interface PanelDeps {
@@ -70,7 +72,7 @@ export interface PanelHandle {
 }
 
 export function mountQualityPanel(config: PanelConfig, deps: PanelDeps = {}): PanelHandle {
-  const { root, datasetId, recipe, base } = config;
+  const { root, datasetId, recipe, base, store } = config;
   const doc = root.ownerDocument;
   const client = deps.client ?? sharedSensorFieldClient;
   const storage = deps.storage ?? (() => globalThis.localStorage ?? null);
@@ -79,6 +81,12 @@ export function mountQualityPanel(config: PanelConfig, deps: PanelDeps = {}): Pa
   const select = root.querySelector<HTMLSelectElement>("[data-qp-recording]")!;
   const turboButton = root.querySelector<HTMLButtonElement>("[data-qp-turbo]");
   const status = root.querySelector<HTMLElement>("[data-qp-status]")!;
+  const filesLink = root.querySelector<HTMLAnchorElement>("[data-qp-files]");
+  const hideFiles = (): void => {
+    if (!filesLink) return;
+    filesLink.removeAttribute("href");
+    filesLink.hidden = true;
+  };
   const tabs = new Map<TabId, HTMLButtonElement>();
   const panels = new Map<TabId, HTMLElement>();
   for (const tab of TABS) {
@@ -245,6 +253,7 @@ export function mountQualityPanel(config: PanelConfig, deps: PanelDeps = {}): Pa
     path = recording;
     wanted = key;
     record = null;
+    hideFiles();
     select.value = recording;
     for (const panel of panels.values()) panel.replaceChildren();
     status.textContent = "Loading the recording's quality views…";
@@ -268,6 +277,21 @@ export function mountQualityPanel(config: PanelConfig, deps: PanelDeps = {}): Pa
     void say(null);
     tabs.get("other")!.hidden = !viewsByTab(record.views as never).get("other")?.length;
     await activate(tabOfKey(key), write);
+    if (filesLink && store && !signal.aborted) {
+      // The recording's views draw before the optional store lookup begins.
+      void import("./derivative-files").then(
+        ({ showDerivativeFiles }) =>
+          showDerivativeFiles(
+            filesLink,
+            store,
+            datasetId,
+            outcome.record.derivative.key,
+            signal,
+            deps.fetch,
+          ),
+        () => undefined,
+      );
+    }
   }
 
   async function route(hash: string): Promise<void> {

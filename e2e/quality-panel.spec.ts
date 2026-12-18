@@ -70,6 +70,7 @@ const SHELL = `
   <div class="qp__bar">
     <label><span>Recording</span><select data-qp-recording disabled><option>Loading</option></select></label>
     <button type="button" data-qp-turbo aria-pressed="false">Turbo colors</button>
+    <a data-qp-files hidden aria-label="Derivative files of this recording (opens in a new tab)" target="_blank" rel="noopener noreferrer external">Derivative files</a>
   </div>
   <div role="tablist">
     <button role="tab" data-qp-tab="spectrum" aria-selected="true" tabindex="0">Spectrum</button>
@@ -120,6 +121,11 @@ interface MountOptions {
   readonly slowFiles?: number;
   /** Do not wait for the panel to be ready. */
   readonly noWait?: boolean;
+  /** The public derivative store's origin the page hands the panel (none by default). */
+  readonly store?: string;
+  /** What the store's listing of the dataset answers: the keys it lists (none by default, its
+   *  `not_found`), or `"fail"` for a 503 `unavailable`. */
+  readonly listed?: readonly string[] | "fail";
 }
 
 /** Open the page, write the shell, and mount the panel on the captured answers. */
@@ -260,6 +266,22 @@ async function mount(page: Page, options: MountOptions = {}): Promise<void> {
       ): Promise<Response> => {
         const url = String(input);
         requests.push(url);
+        if (options.store && url.startsWith(`${options.store}/`)) {
+          const listed = options.listed ?? [];
+          if (listed === "fail")
+            return new Response(JSON.stringify({ error: "unavailable" }), { status: 503 });
+          if (listed.length === 0)
+            return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+          // The shape of nemar-cli's `DerivativeHostDatasetAnswer`, the members the page reads.
+          return new Response(
+            JSON.stringify({
+              format: "nemar.derivative-host-dataset.v1",
+              dataset_id: provenance.dataset_id,
+              folders: listed.map((key: string) => ({ key })),
+            }),
+            { headers: { "Content-Type": "application/json" } },
+          );
+        }
         if (url.includes("/record/")) {
           if (url.includes(encodeURIComponent(provenance.recording.split("/").pop()!))) {
             return new Response(body, { headers });
@@ -315,6 +337,7 @@ async function mount(page: Page, options: MountOptions = {}): Promise<void> {
           version: "v1.0.0",
           recipe: provenance.recipe,
           base: "https://data.example.invalid",
+          store: options.store ?? null,
         },
         { fetch: fetchAnswer as typeof fetch, client: () => client },
       );
@@ -350,6 +373,55 @@ test("the Spectrum tab draws the lines and the maps at the initial frequencies",
   // A click on the chart picks a row: one map at that frequency.
   await view.locator("svg.qv-lines").click({ position: { x: 200, y: 100 } });
   await expect(view.locator(".qp-spectrum-maps canvas.qv-map-canvas")).toHaveCount(1);
+});
+
+test("Derivative files links the record's derivative on the store, and only while it is on show", async ({
+  page,
+}) => {
+  const store = "https://derivatives-test.nemar.org";
+  const key = (JSON.parse(record.body) as { derivative: { key: string } }).derivative.key;
+  const second = "sub-CUCOV077/eeg/sub-CUCOV077_task-COVID_eeg.edf";
+  await mount(page, { store, second, listed: [key] });
+  const link = page.locator("[data-qp-files]");
+  await expect(link).toBeVisible();
+  await expect(link).toHaveText("Derivative files");
+  await expect(link).toHaveAttribute("href", `${store}/k/${key}/`);
+  // A recording with no record names no derivative: no link.
+  await page.locator("[data-qp-recording]").selectOption(second);
+  await ready(page);
+  await expect(page.locator("[data-qp-status]")).toHaveText(/No quality views are published/);
+  await expect(link).toBeHidden();
+  await expect(link).not.toHaveAttribute("href", /./);
+});
+
+test("Derivative files stays hidden when the page has no store", async ({ page }) => {
+  await mount(page);
+  await expect(page.locator("[data-qp-files]")).toBeHidden();
+});
+
+test("Derivative files stays hidden when the store does not list the record's derivative", async ({
+  page,
+}) => {
+  const store = "https://derivatives-test.nemar.org";
+  const other = "f".repeat(64);
+  for (const listed of [[], [other], "fail"] as const) {
+    await mount(page, { store, listed });
+    // The listing has been asked for and answered (the answer settles within a task of the ask):
+    // the link stays hidden, with no address.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (s) =>
+            (window as unknown as { requests: string[] }).requests.some((u) => u.startsWith(s)),
+          store,
+        ),
+      )
+      .toBe(true);
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    const link = page.locator("[data-qp-files]");
+    await expect(link).toBeHidden();
+    await expect(link).not.toHaveAttribute("href", /./);
+  }
 });
 
 test("one text row per component, each cell its stored text; the classes as stored", async ({

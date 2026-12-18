@@ -4,11 +4,15 @@
  *   NEMAR_CLI_DIR=<nemar-cli checkout of epic #2324> \
  *     bun scripts/capture-compute-pipeline-fixtures.mjs
  *
- * Nothing in the fixtures is hand-written; a case that needs a body the backend cannot be made to
- * produce (an extra key, a missing key, a broken cell) builds it inline from a fixture and says so.
+ * Nothing except admin-pipeline-coverage-unoffered.json in the fixtures is hand-written.
+ * That fixture follows ComputePipelineCoverageResponseSchema in nemar-cli v0.10.78 because the
+ * capture script runs where all recipes are offered.
+ * A case that needs a body the backend cannot be made to produce (an extra key, a missing key,
+ * a broken cell) builds it inline from a fixture and says so.
  */
 
 import { describe, expect, it } from "vitest";
+import unofferedCoverage from "../../test/fixtures/compute/admin-pipeline-coverage-unoffered.json";
 import coverage from "../../test/fixtures/compute/admin-pipeline-coverage.json";
 import grid from "../../test/fixtures/compute/admin-pipeline-grid.json";
 import runs from "../../test/fixtures/compute/admin-pipeline-run.json";
@@ -19,6 +23,7 @@ import {
   getPipelineGrid,
   getPipelineRun,
   isNotAvailable,
+  parseCoverage,
   parsePipelineCell,
   pipelineGridSearch,
 } from "./compute-pipeline-api";
@@ -78,13 +83,18 @@ describe("every captured answer parses", () => {
     expect(page.matched.total).toBe(page.rows.length);
   });
 
-  it("reads both coverage answers and a run in every captured shape", async () => {
+  it("still reads older coverage answers as offered", async () => {
     for (const c of [coverage.default, coverage.days_7]) {
       const { fetchImpl } = replay(c);
       const cov = await getPipelineCoverage(undefined, { fetch: fetchImpl });
-      expect(cov.recipes.length).toBe(c.body.recipes.length);
-      expect(cov.recipes[0].trend.length).toBe(cov.days);
+      expect(cov).toEqual({
+        ...c.body,
+        recipes: c.body.recipes.map((recipe) => ({ ...recipe, offered: true })),
+      });
     }
+  });
+
+  it("reads a run in every captured shape", async () => {
     for (const name of ["reconciled", "live", "unreadable", "unlisted"] as const) {
       const { fetchImpl, seen } = replay(runs[name]);
       const detail = await getPipelineRun(runs[name].body.run.stamp_id, { fetch: fetchImpl });
@@ -92,6 +102,64 @@ describe("every captured answer parses", () => {
       expect(seen[0].url).toMatch(/\/admin\/compute\/pipeline\/runs\/\d+$/);
     }
   });
+});
+
+describe("the trend's interruption count", () => {
+  // Built inline: the captured coverage predates `interrupted` (nemar-cli 0.10.79).
+  const { body } = unofferedCoverage;
+  const withTrend = (trend: unknown[]) => ({
+    ...body,
+    recipes: [{ ...body.recipes[0], trend }],
+  });
+  const point = { at: "2026-12-18", value: 1, total: 4 };
+
+  it("keeps the count when the Worker sends it, zero included", () => {
+    const parsed = parseCoverage(
+      withTrend([
+        { ...point, interrupted: 2 },
+        { ...point, interrupted: 0 },
+      ]),
+    );
+    const card = parsed.recipes[0];
+    expect(card.offered && card.trend.map((p) => p.interrupted)).toEqual([2, 0]);
+  });
+
+  it("leaves it absent, never 0, when the Worker does not send it", () => {
+    const card = parseCoverage(withTrend([point])).recipes[0];
+    expect(card.offered && card.trend[0]).toEqual(point);
+    expect(card.offered && Object.hasOwn(card.trend[0], "interrupted")).toBe(false);
+  });
+
+  it("rejects a count that is not an integer", () => {
+    expect(() => parseCoverage(withTrend([{ ...point, interrupted: "2" }]))).toThrow(
+      ComputeAdminApiError,
+    );
+  });
+});
+
+describe("coverage recipe availability", () => {
+  it("parses an unoffered recipe without counts or a trend", () => {
+    const { body } = unofferedCoverage;
+    expect(parseCoverage(body)).toEqual({
+      ...body,
+      recipes: [body.recipes[0], { recipe: "nemar-ica", offered: false }],
+    });
+  });
+
+  it("rejects a non-boolean offered value", () => {
+    const { body } = unofferedCoverage;
+    expect(() =>
+      parseCoverage({ ...body, recipes: [{ ...body.recipes[0], offered: "no" }] }),
+    ).toThrow(ComputeAdminApiError);
+  });
+
+  it.each([{ recipe: "nemar-ica", offered: true }, { recipe: "nemar-ica" }])(
+    "rejects an offered recipe without counts: %j",
+    (recipe) => {
+      const { body } = unofferedCoverage;
+      expect(() => parseCoverage({ ...body, recipes: [recipe] })).toThrow(ComputeAdminApiError);
+    },
+  );
 });
 
 describe("an open contract", () => {

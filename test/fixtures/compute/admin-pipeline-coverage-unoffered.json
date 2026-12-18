@@ -1,0 +1,78 @@
+{
+  "_provenance": {
+    "route": "GET /admin/compute/pipeline/coverage",
+    "note": "Hand-written from ComputePipelineCoverageResponseSchema in nemar-cli v0.10.78 shared/contract/compute-admin.ts. The offered recipe is copied from days_7 in admin-pipeline-coverage.json with offered set to true."
+  },
+  "body": {
+    "as_of": "2026-11-20 12:00:00",
+    "days": 7,
+    "recipes": [
+      {
+        "recipe": "nemar-floor",
+        "recipe_version": "1.0.0-b1",
+        "placeholder": false,
+        "auto_dispatch": true,
+        "columns": [
+          "import",
+          "preprocess",
+          "quality",
+          "stored"
+        ],
+        "eligible": 3,
+        "covered": 1,
+        "complete": 1,
+        "covered_any_version": 1,
+        "by_status": {
+          "not_started": 1,
+          "waiting": 0,
+          "running": 0,
+          "stalled": 0,
+          "finished": 1,
+          "failed": 1
+        },
+        "trend": [
+          {
+            "at": "2026-11-14",
+            "value": 0,
+            "total": 0
+          },
+          {
+            "at": "2026-11-15",
+            "value": 0,
+            "total": 0
+          },
+          {
+            "at": "2026-11-16",
+            "value": 0,
+            "total": 0
+          },
+          {
+            "at": "2026-11-17",
+            "value": 0,
+            "total": 0
+          },
+          {
+            "at": "2026-11-18",
+            "value": 1,
+            "total": 1
+          },
+          {
+            "at": "2026-11-19",
+            "value": 0,
+            "total": 0
+          },
+          {
+            "at": "2026-11-20",
+            "value": 0,
+            "total": 1
+          }
+        ],
+        "offered": true
+      },
+      {
+        "recipe": "nemar-ica",
+        "offered": false
+      }
+    ]
+  }
+}

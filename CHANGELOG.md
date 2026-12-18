@@ -13,6 +13,35 @@ The release pull request from `staging` to `main` moves those entries under the 
 
 ## [Unreleased]
 
+## [0.2.52] - 2026-12-18
+
+### Added
+
+- **Collaborator access and the owner's attestation on invites** ([#660](https://github.com/nemarOrg/website/pull/660), [#662](https://github.com/nemarOrg/website/pull/662); nemarOrg/nemar-cli#1016).
+  Inviting a collaborator on nemar.org now asks the dataset owner to choose read or write access and to attest that they take responsibility for the collaborator's use of the data.
+  The invite form on `/dataset/<id>/collaborators` offers Read (the default) or Write, shows the `collaborator.attestation.text` sentence above an "I attest to this" checkbox, and keeps its button disabled until the box is checked;
+  the box starts unchecked on every load, including a page the browser restores, and is cleared when the username changes or an invite is refused.
+  Every invite sends the tier and the attestation version, and the API's `attestation_required`, `collaborator_access_differs` and `grant_removed` refusals each show their sentence.
+  The remaining `collaborator.access.*` sentences are mirrored for the account-copy parity check only; no page shows them.
+  Pairs with nemar-cli 0.10.79, which records the tier and the attestation; release nemar-cli 0.10.79 to production first.
+- **Links to the public derivative store** ([#657](https://github.com/nemarOrg/website/pull/657)).
+  The dataset page links the dataset's folder list on `derivatives.nemar.org` (`derivatives-test.nemar.org` on staging) under the summary tabs only when the dataset is published, is not an anonymous deposit, has derivative recipes and an open license tier, and the store's listing of it (`<store>/<id>/`) names a folder.
+  The line is served hidden and stays hidden without script.
+  The Recording quality panel links a recording's derivative files only when the store's listing names that record's key;
+  it stays hidden while the listing loads, when the listing fails, and when the store answers `not_found`.
+  The About page says the store holds the products of NEMAR's direct processing runs on public datasets, that anyone may download, and that each folder states the source license and attribution.
+
+### Changed
+
+- The collaborators page subtitle describes both tiers instead of push access only ([#664](https://github.com/nemarOrg/website/pull/664); nemarOrg/nemar-cli#1016).
+- **Recipes the current release does not offer stay visible** ([#659](https://github.com/nemarOrg/website/pull/659); nemarOrg/website#658, nemarOrg/nemar-cli#3269).
+  The admin pipeline coverage view shows a recipe the current release does not offer as a muted "not offered" card, with no details link, trend or status links, instead of failing to load.
+  Coverage answers from older Workers still parse.
+- **Interrupted and held runs in the pipeline grid** ([#661](https://github.com/nemarOrg/website/pull/661); nemarOrg/nemar-cli#3291, nemarOrg/nemar-cli#3293).
+  The admin compute pipeline grid shows runs interrupted by the platform (`I`) and dataset versions held from automatic dispatch after repeated interruptions (`H`), both in the warning tone, with their row pills and legend lines.
+  A coverage card shows the trend's interrupted count only when the Worker reports it, and a status word the Worker did not count is left out rather than shown as 0.
+  The `interrupted` and `held` filters and marks need nemar-cli 0.10.79.
+
 ## [0.2.51] - 2026-12-10
 
 ### Added
