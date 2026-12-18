@@ -10,6 +10,7 @@ import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, it } from "vitest";
 import InviteCollaboratorForm from "../src/components/InviteCollaboratorForm.astro";
 import { ACCOUNT_COPY } from "../src/lib/account-copy";
+import COLLABORATORS_PAGE from "../src/pages/dataset/[id]/collaborators.astro?raw";
 
 const container = await AstroContainer.create();
 const html = await container.renderToString(InviteCollaboratorForm, {
@@ -72,5 +73,18 @@ describe("InviteCollaboratorForm", () => {
     expect(write).not.toMatch(/\schecked[\s>=]/);
     expect(html).toContain("Read (download)");
     expect(html).toContain("Write (upload; needs their own service access)");
+  });
+});
+
+describe("the collaborators page around the form", () => {
+  it("describes both tiers, not push access alone", () => {
+    // Read collaborators get GitHub's pull role (nemar-cli#1016); the old lede said "push".
+    const ledes = [...COLLABORATORS_PAGE.matchAll(/collab-header__lede">([\s\S]*?)<\/p>/g)].map(
+      ([, text]) => text.replace(/\s+/g, " ").trim(),
+    );
+    expect(ledes).toContain(
+      "Manage who can use this dataset: read collaborators download it, and write collaborators can also upload to it.",
+    );
+    expect(ledes.filter((text) => /push/i.test(text))).toEqual([]);
   });
 });
