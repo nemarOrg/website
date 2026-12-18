@@ -225,9 +225,15 @@ describe("collaborator and recovery copy (nemar-cli epic #2910 at d60448961)", (
 });
 
 describe("the collaborator attestation copy (nemar-cli #1016)", () => {
-  const KEYS = ["collaborator.attestation.text", "collaborator.attestation.required"] as const;
+  const KEYS = [
+    "collaborator.attestation.text",
+    "collaborator.attestation.required",
+    "collaborator.access.differs",
+    "collaborator.access.missing",
+    "collaborator.invite.grant_removed",
+  ] as const;
 
-  it("has both keys, each a non-empty sentence with no placeholder", () => {
+  it("has every key, each a non-empty sentence with no placeholder", () => {
     for (const key of KEYS) {
       expect(Object.hasOwn(ACCOUNT_COPY, key), key).toBe(true);
       expect(ACCOUNT_COPY[key].trim().length, key).toBeGreaterThan(0);

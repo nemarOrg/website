@@ -617,6 +617,15 @@ export const ACCOUNT_COPY = {
     "I am adding this person to my dataset. I take responsibility for their use of it: they will follow NEMAR's terms of use, the dataset's license and data-use conditions, and the export-control and local rules that apply to them and to the data.",
   "collaborator.attestation.required":
     "Adding or changing a collaborator needs the dataset owner's attestation, which this client did not send. Update your NEMAR client, then confirm the attestation.",
+  // The invite refusals for a collaborator who already holds a different tier, or none recorded
+  // (`collaborator_access_differs`, whose `message` is `missing` when no tier is stored), and for a
+  // grant removed while the invitation was out (`grant_removed`); transcribed from the same commit.
+  "collaborator.access.differs":
+    "This collaborator already holds a different tier. Use `nemar dataset collaborator-access` to change it.",
+  "collaborator.access.missing":
+    "This collaborator has no dataset tier recorded. Set one with `nemar dataset collaborator-access`.",
+  "collaborator.invite.grant_removed":
+    "The collaborator grant was removed before the invitation could be recorded.",
 
   // -------------------------------------------------------------------------
   // Recovering an existing account by the ORCID iD it lists (nemar-cli #2691,
