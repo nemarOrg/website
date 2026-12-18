@@ -24,19 +24,21 @@ A row shows the dataset's newest run of the recipe (any of its versions; never a
 what it shows: not_started (no run), waiting (dispatched, not started, no report yet), running, stalled
 (its last report is more than 3 minutes old while the job is submitted, queued or running,
 or the job's state is unreported; a submitted, queued or running job that never sent a progress report
-is never stalled), finished or failed. A cell is
-passed/total with a mark: F<n> n recordings failed there, x the rest were skipped (they failed
+is never stalled), finished, failed, interrupted (platform failure) or held (automatic retry paused). A cell is
+passed/total with a mark: F<n> n recordings failed there, I interrupted by the platform, H retry held, x the rest were skipped (they failed
 earlier), R running, S stalled, W waiting, P pending (the run ended and its counts, or the stored
 checkpoint, are not reconciled yet), ? no counts (the run ended without a readable recordings table,
 its job never reported, or it ended with no job), - not started.
 
 The first line is the recipe's coverage: datasets whose newest version has a succeeded run of the
 registry's current recipe version, out of the eligible ones; complete is covered with every recording
-passed at the recipe's last checkpoint before stored; "at any recipe version" counts older recipe
-versions too. Coverage counts a finished run once a sync has recorded its end.
+passed at the recipe's last checkpoint before stored and, once the derivative store has decided the run,
+every recording stored (a derivative the store skipped for good, such as digest_mismatch, or lost is not
+complete, and its stored cell reads x or F); "at any recipe version" counts older recipe versions too.
+Coverage counts a finished run once a sync has recorded its end.
 
   --recipe <name>          the recipe (default nemar-floor)
-  --status <word>          only rows that show this (not_started, waiting, running, stalled, finished, failed)
+  --status <word>          only rows that show this (not_started, waiting, running, stalled, finished, failed, interrupted, held)
   --recipe-version <v>     only the newest run of this recipe version; datasets without one are left out
   --executor <who>         only runs on tapis or on a runner; --runner <id> only one runner's runs
   --dataset <id>           one dataset

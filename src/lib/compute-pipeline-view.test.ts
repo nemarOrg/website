@@ -55,6 +55,21 @@ describe("words", () => {
       stalled: "warning",
       finished: "success",
       failed: "danger",
+      // The platform's failure, not the dataset's: never `failed`'s danger.
+      interrupted: "warning",
+      held: "warning",
+    });
+    expect(statusPill("interrupted")).toEqual({
+      label: "interrupted",
+      tone: "warning",
+      icon: "warn",
+      known: true,
+    });
+    expect(statusPill("held")).toEqual({
+      label: "held",
+      tone: "warning",
+      icon: "warn",
+      known: true,
     });
     expect(statusPill("not_started").label).toBe("not started");
     for (const r of grid.rows) expect(statusPill(r.status).known).toBe(true);
@@ -65,7 +80,9 @@ describe("words", () => {
     for (const r of grid.rows) {
       for (const c of Object.values(r.cells)) if (c) seen.set(c.mark, cellView(c).code);
     }
-    expect([...seen.keys()].sort()).toEqual([...COMPUTE_PIPELINE_CELL_MARKS].sort());
+    // The capture predates `interrupted` and `held`; those two are built inline below.
+    const captured = COMPUTE_PIPELINE_CELL_MARKS.filter((m) => m !== "interrupted" && m !== "held");
+    expect([...seen.keys()].sort()).toEqual([...captured].sort());
     expect(Object.fromEntries(seen)).toEqual({
       not_started: "-",
       waiting: "W",
@@ -77,6 +94,34 @@ describe("words", () => {
       passed: "",
       no_counts: "?",
     });
+  });
+
+  it("draws an interrupted and a held cell with the CLI's code, a warning, and words", () => {
+    // Built inline: the captured grid predates these marks (nemar-cli 0.10.79).
+    const cell = (mark: string, counts: { passed: number; total: number } | null) => ({
+      mark,
+      counts: counts && { ...counts, failed: 0, skipped: 0 },
+      reconciled: true,
+      disagreement: false,
+      listed: 0,
+    });
+    expect(cellView(cell("interrupted", { passed: 2, total: 5 }))).toEqual({
+      counts: "2/5",
+      code: "I",
+      tone: "warning",
+      icon: "warn",
+      spoken: "2 of 5 passed, interrupted by the platform",
+      known: true,
+    });
+    expect(cellView(cell("held", null))).toEqual({
+      counts: "",
+      code: "H",
+      tone: "warning",
+      icon: "warn",
+      spoken: "retry held",
+      known: true,
+    });
+    expect(runMarkView(cell("held", null)).code).toBe("held");
   });
 
   it("says a cell in words for a screen reader", () => {
@@ -268,7 +313,7 @@ describe("cards", () => {
         })),
       })),
     );
-    expect(trendSums(floor.trend)).toEqual({ failed: 1, ended: 2 });
+    expect(trendSums(floor.trend)).toEqual({ failed: 1, ended: 2, interrupted: null });
   });
 
   it.each([false, true])("shows a muted unoffered recipe with placeholders=%s", (placeholders) => {
@@ -292,6 +337,36 @@ describe("cards", () => {
     });
   });
 
+  it("counts interruptions apart from failures, and only when the Worker reports them", () => {
+    // Built inline: the captured trend predates the `interrupted` count (nemar-cli 0.10.79).
+    const base = cov.recipes[0];
+    if (!base.offered) throw new Error("the captured nemar-floor is offered");
+    const trend = base.trend.map((p, i) => ({ ...p, interrupted: i + 1 }));
+    const byStatus = { ...base.by_status, interrupted: 2, held: 1 };
+    const newer = { ...cov, recipes: [{ ...base, trend, by_status: byStatus }] };
+    const [c] = pipelineCoverageCards(newer, { placeholders: true });
+    const interrupted = trend.reduce((n, p) => n + p.interrupted, 0);
+    expect(trendSums(trend)).toEqual({ ...trendSums(base.trend), interrupted });
+    expect(c.context).toEqual([
+      "1 of 3 eligible datasets at recipe version 1.0.0-b1",
+      "complete 1, at any recipe version 1",
+      "now: failed 1, interrupted 2, held 1",
+      "1 failed of 2 ended in 30 days",
+      `${interrupted} interrupted by the platform in 30 days`,
+    ]);
+    // An older Worker's trend says nothing about interruptions: no line, never "0 interrupted".
+    expect(trendSums(base.trend).interrupted).toBeNull();
+    const [old] = pipelineCoverageCards(cov, { placeholders: true });
+    expect(old.context.join("\n")).not.toContain("interrupted");
+    // A reported zero is shown as zero.
+    const zero = {
+      ...cov,
+      recipes: [{ ...base, trend: base.trend.map((p) => ({ ...p, interrupted: 0 })) }],
+    };
+    const [z] = pipelineCoverageCards(zero, { placeholders: true });
+    expect(z.context.at(-1)).toBe("0 interrupted by the platform in 30 days");
+  });
+
   it("says no eligible datasets instead of a zero percent", () => {
     // Built inline: a recipe with no eligible datasets.
     const empty = { ...cov, recipes: [{ ...cov.recipes[0], eligible: 0, covered: 0 }] };
@@ -303,8 +378,15 @@ describe("cards", () => {
     expect(summaryLine(grid.summary)).toBe(
       "nemar-floor 1.0.0-b1: covered 2 of 8 eligible (25%), complete 1, at any recipe version 2",
     );
-    expect(statusCounts(grid.summary.by_status).map((s) => s.word)).toEqual([
-      ...COMPUTE_PIPELINE_GRID_STATUSES,
+    // The capture predates `interrupted` and `held`: a word the Worker did not count is left out.
+    expect(statusCounts(grid.summary.by_status).map((s) => s.word)).toEqual(
+      COMPUTE_PIPELINE_GRID_STATUSES.filter((w) => w !== "interrupted" && w !== "held"),
+    );
+    // Built inline: a newer Worker counts them, zero included, in grid order.
+    const newer = statusCounts({ ...grid.summary.by_status, held: 0, interrupted: 3 });
+    expect(newer.slice(-2)).toEqual([
+      { word: "interrupted", count: 3, known: true },
+      { word: "held", count: 0, known: true },
     ]);
     // Built inline: a status word this build does not know is counted but never a link.
     const odd = statusCounts({ ...grid.summary.by_status, sleeping: 2 });

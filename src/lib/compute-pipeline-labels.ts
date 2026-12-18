@@ -112,8 +112,12 @@ export const PIPELINE_HELP = {
   row: "A row shows the dataset's newest run of the recipe (any of its versions; never a refusal or a hold)",
   notStarted: "not_started (no run)",
   waiting: "waiting (dispatched, not started, no report yet)",
+  interrupted: "interrupted (platform failure)",
+  held: "held (automatic retry paused)",
   legend: [
     "F<n> n recordings failed there",
+    "I interrupted by the platform",
+    "H retry held",
     "x the rest were skipped (they failed earlier)",
     "R running",
     "S stalled",
@@ -123,7 +127,7 @@ export const PIPELINE_HELP = {
     "- not started",
   ],
   coverage:
-    "datasets whose newest version has a succeeded run of the registry's current recipe version, out of the eligible ones; complete is covered with every recording passed at the recipe's last checkpoint before stored; \"at any recipe version\" counts older recipe versions too. Coverage counts a finished run once a sync has recorded its end.",
+    "datasets whose newest version has a succeeded run of the registry's current recipe version, out of the eligible ones; complete is covered with every recording passed at the recipe's last checkpoint before stored and, once the derivative store has decided the run, every recording stored (a derivative the store skipped for good, such as digest_mismatch, or lost is not complete, and its stored cell reads x or F); \"at any recipe version\" counts older recipe versions too. Coverage counts a finished run once a sync has recorded its end.",
   lag: "A run's status is right either way; without a sync, ended runs are not reconciled yet and the coverage line can lag until a sync records them.",
   unlisted:
     "how many of the recordings that stopped at that checkpoint (failed or skipped there, not earlier) are not listed",
@@ -164,6 +168,8 @@ export const PIPELINE_MARK_WORDS = {
   passed: "every recording passed",
   failed: "failed",
   skipped: "the rest skipped",
+  interrupted: "interrupted by the platform",
+  held: "retry held",
   running: "running",
   stalled: "stalled",
   waiting: "waiting",
@@ -175,6 +181,11 @@ export const PIPELINE_MARK_WORDS = {
 /** A coverage card's second line. */
 export function completeLine(complete: number, anyVersion: number): string {
   return `complete ${complete}, at any recipe version ${anyVersion}`;
+}
+
+/** A coverage card's interruptions, apart from its failures (only when the Worker reports them). */
+export function interruptedLine(interrupted: number, days: number): string {
+  return `${interrupted} interrupted by the platform in ${days} days`;
 }
 
 /** The grid's first line, as the CLI prints it (the caller escapes the words). */
