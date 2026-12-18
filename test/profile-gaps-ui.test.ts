@@ -86,6 +86,21 @@ const CONSUMER_SOURCES = Object.entries(SRC_FILES)
  */
 const AWAITING_CONSUMER = ["mail."];
 
+/**
+ * Exact keys, never prefixes, that no page here reads: sentences nemar-cli's API answers on routes
+ * the website does not call (the collaborator tier change `PUT`, access-request approve, and the
+ * upload refusal for a read-only collaborator). They are mirrored in `account-copy.ts` only because
+ * nemar-cli's account-copy parity test (nemar-cli ADR 0046) treats every non-`cli.` key as shared,
+ * so the website must hold them string for string. Delete an entry when a website surface starts
+ * showing that sentence.
+ */
+const SERVER_SENTENCE_NO_SURFACE: readonly string[] = [
+  "collaborator.access.read_only",
+  "collaborator.access.github_owed",
+  "collaborator.access.owner_fixed",
+  "collaborator.access.change_forbidden",
+];
+
 describe("every copy key has a consumer", () => {
   it("finds each key named by a page, component or lib", () => {
     // The mirroring is not symmetric. nemar-cli's contract may carry keys
@@ -95,12 +110,20 @@ describe("every copy key has a consumer", () => {
     // first draft of this branch.
     const orphans = Object.keys(ACCOUNT_COPY).filter(
       (key) =>
-        !AWAITING_CONSUMER.some((p) => key.startsWith(p)) && !CONSUMER_SOURCES.includes(`"${key}"`),
+        !AWAITING_CONSUMER.some((p) => key.startsWith(p)) &&
+        !SERVER_SENTENCE_NO_SURFACE.includes(key) &&
+        !CONSUMER_SOURCES.includes(`"${key}"`),
     );
     expect(
       orphans,
       "unused copy keys: consume them or delete them (see account-copy.ts rule 4)",
     ).toEqual([]);
+  });
+
+  it("exempts only keys the copy table holds", () => {
+    // A stale exemption (a key renamed or deleted on both sides) would otherwise sit here unseen.
+    const missing = SERVER_SENTENCE_NO_SURFACE.filter((key) => !Object.hasOwn(ACCOUNT_COPY, key));
+    expect(missing, "exempted keys absent from ACCOUNT_COPY: delete them here").toEqual([]);
   });
 
   it("is actually reading sources, not an empty haystack", () => {

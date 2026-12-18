@@ -624,6 +624,18 @@ export const ACCOUNT_COPY = {
     "This collaborator already holds a different tier. Use `nemar dataset collaborator-access` to change it.",
   "collaborator.access.missing":
     "This collaborator has no dataset tier recorded. Set one with `nemar dataset collaborator-access`.",
+  // The rest of nemar-cli's tier sentences (transcribed from nemar-cli dev at 52ddbdf4e): a
+  // read-only collaborator's upload refusal, a tier change GitHub did not confirm, and the
+  // owner-fixed and not-permitted refusals. Mirrored for the parity check only; no page here shows
+  // them (tier changes, access-request approvals and collaborator uploads are CLI actions), so
+  // `SERVER_SENTENCE_NO_SURFACE` in test/profile-gaps-ui.test.ts exempts them from rule 4.
+  "collaborator.access.read_only":
+    "Your access to this dataset is read-only. Ask the dataset owner to grant write access (`nemar dataset collaborator-access`).",
+  "collaborator.access.github_owed":
+    "GitHub did not confirm the role change, so repository push access may be unchanged. An administrator can correct a direct collaborator's role with `nemar admin users collaborations <username> --apply`. For a pending invitation, retry the tier change.",
+  "collaborator.access.owner_fixed": "The dataset owner's access cannot be changed.",
+  "collaborator.access.change_forbidden":
+    "Only the dataset owner or an administrator can change collaborator access.",
   "collaborator.invite.grant_removed":
     "The collaborator grant was removed before the invitation could be recorded.",
 
