@@ -627,7 +627,8 @@ export const ACCOUNT_COPY = {
   // The rest of nemar-cli's tier sentences (transcribed from nemar-cli dev at 52ddbdf4e): a
   // read-only collaborator's upload refusal, a tier change GitHub did not confirm, and the
   // owner-fixed and not-permitted refusals. Mirrored for the parity check only; no page here shows
-  // them (tier changes, access-request approvals and collaborator uploads are CLI actions).
+  // them (tier changes, access-request approvals and collaborator uploads are CLI actions), so
+  // `SERVER_SENTENCE_NO_SURFACE` in test/profile-gaps-ui.test.ts exempts them from rule 4.
   "collaborator.access.read_only":
     "Your access to this dataset is read-only. Ask the dataset owner to grant write access (`nemar dataset collaborator-access`).",
   "collaborator.access.github_owed":
