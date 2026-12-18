@@ -147,50 +147,34 @@ const attestationId = `invite-attestation-${datasetId.replace(/[^A-Za-z0-9_-]/g,
 
 <script>
   import { inviteCollaborator } from "../lib/collaborators-api";
-  import { type InviteFormControls, InviteFormState, inviteStatus } from "../lib/invite-form";
+  import { wireInviteForm } from "../lib/invite-form";
 
   document.querySelectorAll<HTMLFormElement>("[data-invite-form]").forEach((form) => {
     const datasetId = form.dataset.datasetId ?? "";
     const username = form.querySelector<HTMLInputElement>("[data-invite-username]");
     const attest = form.querySelector<HTMLInputElement>("[data-invite-attest]");
     const submit = form.querySelector<HTMLButtonElement>("[data-invite-submit]");
-    const statusEl = form.querySelector<HTMLElement>("[data-invite-status]");
     if (!datasetId || !username || !attest || !submit) {
       // Never a native submit, which would put the form's fields in the URL.
       form.addEventListener("submit", (e) => e.preventDefault());
       return;
     }
-    const controls: InviteFormControls = {
-      username,
-      access: [...form.querySelectorAll<HTMLInputElement>("[data-invite-access]")],
-      attest,
-      submit,
-    };
-    // Resets whatever form state the browser restored; again on a back-forward cache restore.
-    const state = new InviteFormState(controls);
-    window.addEventListener("pageshow", (event) => {
-      if (event.persisted) state.reset();
-    });
-    attest.addEventListener("change", () => state.sync());
-    username.addEventListener("input", () => state.usernameChanged());
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (statusEl) statusEl.hidden = true;
-      const result = await state.submit((name, grant) =>
-        inviteCollaborator(datasetId, name, grant),
-      );
-      const status = inviteStatus(result);
-      if (status && statusEl) {
-        statusEl.textContent = status.message;
-        statusEl.dataset.tone = status.tone;
-        statusEl.hidden = false;
-      }
-      if (result.kind === "sent") {
-        username.value = "";
+    // The listeners, the reset of restored state and the submit are all in wireInviteForm.
+    wireInviteForm(
+      {
+        form,
+        page: window,
+        username,
+        accessRadios: [...form.querySelectorAll<HTMLInputElement>("[data-invite-access]")],
+        attest,
+        submit,
+        status: form.querySelector<HTMLElement>("[data-invite-status]"),
+      },
+      {
+        send: (name, grant) => inviteCollaborator(datasetId, name, grant),
         // Soft refresh: simplest way to update the list reliably.
-        setTimeout(() => location.reload(), 600);
-      }
-    });
+        reload: () => setTimeout(() => location.reload(), 600),
+      },
+    );
   });
 </script>

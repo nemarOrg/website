@@ -7,6 +7,7 @@ import {
   InviteFormState,
   type SendInvite,
   inviteStatus,
+  wireInviteForm,
 } from "./invite-form";
 
 /**
@@ -191,5 +192,116 @@ describe("inviteStatus", () => {
       "Check “I attest to this” before inviting.",
     );
     expect(inviteStatus({ kind: "busy" })).toBeNull();
+  });
+});
+
+/** A real EventTarget carrying the properties the wiring reads, as an `<input>` would. */
+function node<T extends object>(props: T): EventTarget & T {
+  return Object.assign(new EventTarget(), props);
+}
+
+function wired(restored: { access?: "read" | "write"; attested?: boolean } = {}) {
+  const attributes = new Map<string, string>();
+  const nodes = {
+    form: new EventTarget(),
+    page: new EventTarget(),
+    username: node({ value: "" }),
+    accessRadios: [
+      node({ value: "read", checked: restored.access !== "write" }),
+      node({ value: "write", checked: restored.access === "write" }),
+    ],
+    attest: node({ checked: restored.attested ?? false }),
+    submit: node({
+      disabled: false,
+      setAttribute: (name: string, value: string) => void attributes.set(name, value),
+    }),
+    status: {
+      textContent: null as string | null,
+      hidden: true,
+      dataset: {} as Record<string, string | undefined>,
+    },
+  };
+  const { send, bodies } = sender(ok);
+  let reloads = 0;
+  const wiring = wireInviteForm(nodes, {
+    send,
+    reload: () => {
+      reloads += 1;
+    },
+  });
+  return { nodes, bodies, wiring, reloads: () => reloads };
+}
+
+const submitEvent = () => new Event("submit", { cancelable: true });
+
+describe("wireInviteForm", () => {
+  it("resets the restored state when wired", () => {
+    const { nodes } = wired({ access: "write", attested: true });
+    expect(nodes.accessRadios.map((r) => r.checked)).toEqual([true, false]);
+    expect(nodes.attest.checked).toBe(false);
+    expect(nodes.submit.disabled).toBe(true);
+  });
+
+  it("enables the button on the checkbox's change", () => {
+    const { nodes } = wired();
+    nodes.attest.checked = true;
+    nodes.attest.dispatchEvent(new Event("change"));
+    expect(nodes.submit.disabled).toBe(false);
+  });
+
+  it("clears the attestation on input in the username", () => {
+    const { nodes } = wired();
+    nodes.attest.checked = true;
+    nodes.attest.dispatchEvent(new Event("change"));
+    nodes.username.value = "carol";
+    nodes.username.dispatchEvent(new Event("input"));
+    expect(nodes.attest.checked).toBe(false);
+    expect(nodes.submit.disabled).toBe(true);
+  });
+
+  it("resets on pageshow from the back-forward cache, and not on an ordinary one", () => {
+    const { nodes } = wired();
+    nodes.accessRadios[0].checked = false;
+    nodes.accessRadios[1].checked = true;
+    nodes.attest.checked = true;
+    nodes.page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: false }));
+    expect(nodes.attest.checked).toBe(true);
+    nodes.page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(nodes.accessRadios.map((r) => r.checked)).toEqual([true, false]);
+    expect(nodes.attest.checked).toBe(false);
+    expect(nodes.submit.disabled).toBe(true);
+  });
+
+  it("sends the checked radio's access on submit, never natively, then reloads", async () => {
+    const { nodes, bodies, wiring, reloads } = wired();
+    nodes.username.value = "bob";
+    nodes.accessRadios[0].checked = false;
+    nodes.accessRadios[1].checked = true;
+    nodes.attest.checked = true;
+    nodes.attest.dispatchEvent(new Event("change"));
+    const event = submitEvent();
+    nodes.form.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await wiring.settled();
+    expect(bodies).toEqual([
+      {
+        username: "bob",
+        access: "write",
+        attestation: { version: COLLABORATOR_ATTESTATION_VERSION },
+      },
+    ]);
+    expect(nodes.status).toMatchObject({ hidden: false, dataset: { tone: "success" } });
+    expect(nodes.username.value).toBe("");
+    expect(reloads()).toBe(1);
+  });
+
+  it("sends nothing on submit without the attestation, and says so", async () => {
+    const { nodes, bodies, wiring, reloads } = wired();
+    nodes.username.value = "bob";
+    nodes.form.dispatchEvent(submitEvent());
+    await wiring.settled();
+    expect(bodies).toEqual([]);
+    expect(nodes.status.textContent).toBe("Check “I attest to this” before inviting.");
+    expect(reloads()).toBe(0);
   });
 });

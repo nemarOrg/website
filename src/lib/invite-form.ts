@@ -95,12 +95,12 @@ export class InviteFormState {
   }
 }
 
-/** Refusal words from before the invite outcome codes, as the form has always shown them. */
+/**
+ * Refusal words from before the invite outcome codes, as the form has always shown them. The
+ * route's 403, 404 and schema 400 send a sentence, not a word, and show that sentence instead.
+ */
 const FRIENDLY: Readonly<Record<string, string>> = {
   not_invitable: "Couldn't invite this user.",
-  forbidden: "Only the owner or an admin can invite collaborators.",
-  missing_field: "Enter a username before submitting.",
-  not_found: "Dataset not found.",
   internal_error: "Server error. Try again in a moment.",
 };
 
@@ -143,4 +143,72 @@ export function inviteStatus(
       return { message, tone: "error" };
     }
   }
+}
+
+/** The nodes the form's script hands over: event targets carrying the properties read. */
+export interface InviteFormNodes {
+  readonly form: EventTarget;
+  /** The page's window, for `pageshow`. */
+  readonly page: EventTarget;
+  readonly username: EventTarget & { value: string };
+  readonly accessRadios: readonly (EventTarget & Checkable & { readonly value: string })[];
+  readonly attest: EventTarget & Checkable;
+  readonly submit: EventTarget & InviteFormControls["submit"];
+  readonly status: {
+    textContent: string | null;
+    /** `boolean | "until-found"` on an HTMLElement; this sets only booleans. */
+    hidden: boolean | string;
+    readonly dataset: Record<string, string | undefined>;
+  } | null;
+}
+
+export interface InviteFormDeps {
+  readonly send: SendInvite;
+  /** After a sent invite: the page reloads to show the new row. */
+  readonly reload: () => void;
+}
+
+/**
+ * Attach every listener the form needs and reset it. `pageshow` from the back-forward cache
+ * resets it again; a change of the box re-syncs the button; typing a username clears the
+ * attestation; a submit never goes native, and sends through `deps.send`. `settled` resolves once
+ * the latest submit has finished updating the page.
+ */
+export function wireInviteForm(
+  nodes: InviteFormNodes,
+  deps: InviteFormDeps,
+): { readonly state: InviteFormState; settled(): Promise<void> } {
+  const state = new InviteFormState({
+    username: nodes.username,
+    access: nodes.accessRadios,
+    attest: nodes.attest,
+    submit: nodes.submit,
+  });
+  let latest: Promise<void> = Promise.resolve();
+
+  nodes.page.addEventListener("pageshow", (event) => {
+    if ((event as Event & { persisted?: unknown }).persisted === true) state.reset();
+  });
+  nodes.attest.addEventListener("change", () => state.sync());
+  nodes.username.addEventListener("input", () => state.usernameChanged());
+  nodes.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    latest = (async () => {
+      const { status } = nodes;
+      if (status) status.hidden = true;
+      const result = await state.submit(deps.send);
+      const line = inviteStatus(result);
+      if (line && status) {
+        status.textContent = line.message;
+        status.dataset.tone = line.tone;
+        status.hidden = false;
+      }
+      if (result.kind === "sent") {
+        nodes.username.value = "";
+        deps.reload();
+      }
+    })();
+  });
+
+  return { state, settled: () => latest };
 }
