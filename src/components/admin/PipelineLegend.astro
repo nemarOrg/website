@@ -15,6 +15,8 @@ const statuses = [
   PIPELINE_HELP.notStarted,
   PIPELINE_HELP.waiting,
   stalledMeaning(stalledAfterSeconds),
+  PIPELINE_HELP.interrupted,
+  PIPELINE_HELP.held,
 ];
 const codes = PIPELINE_HELP.legend.map((line) => {
   const space = line.indexOf(" ");

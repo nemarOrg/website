@@ -104,6 +104,39 @@ describe("every captured answer parses", () => {
   });
 });
 
+describe("the trend's interruption count", () => {
+  // Built inline: the captured coverage predates `interrupted` (nemar-cli 0.10.79).
+  const { body } = unofferedCoverage;
+  const withTrend = (trend: unknown[]) => ({
+    ...body,
+    recipes: [{ ...body.recipes[0], trend }],
+  });
+  const point = { at: "2026-12-18", value: 1, total: 4 };
+
+  it("keeps the count when the Worker sends it, zero included", () => {
+    const parsed = parseCoverage(
+      withTrend([
+        { ...point, interrupted: 2 },
+        { ...point, interrupted: 0 },
+      ]),
+    );
+    const card = parsed.recipes[0];
+    expect(card.offered && card.trend.map((p) => p.interrupted)).toEqual([2, 0]);
+  });
+
+  it("leaves it absent, never 0, when the Worker does not send it", () => {
+    const card = parseCoverage(withTrend([point])).recipes[0];
+    expect(card.offered && card.trend[0]).toEqual(point);
+    expect(card.offered && Object.hasOwn(card.trend[0], "interrupted")).toBe(false);
+  });
+
+  it("rejects a count that is not an integer", () => {
+    expect(() => parseCoverage(withTrend([{ ...point, interrupted: "2" }]))).toThrow(
+      ComputeAdminApiError,
+    );
+  });
+});
+
 describe("coverage recipe availability", () => {
   it("parses an unoffered recipe without counts or a trend", () => {
     const { body } = unofferedCoverage;

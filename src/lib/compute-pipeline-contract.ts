@@ -26,6 +26,8 @@ export const COMPUTE_PIPELINE_GRID_STATUSES = [
   "stalled",
   "finished",
   "failed",
+  "interrupted",
+  "held",
 ] as const;
 export type ComputePipelineGridStatus = (typeof COMPUTE_PIPELINE_GRID_STATUSES)[number];
 
@@ -40,6 +42,8 @@ export const COMPUTE_PIPELINE_CELL_MARKS = [
   "passed",
   "failed",
   "skipped",
+  "interrupted",
+  "held",
 ] as const;
 export type ComputePipelineCellMark = (typeof COMPUTE_PIPELINE_CELL_MARKS)[number];
 

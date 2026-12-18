@@ -55,6 +55,33 @@ describe("the page says what the CLI says", () => {
     expect(failuresText).toContain(collapse(failuresMeaning(PROGRESS_MAX_FAILURES)));
   });
 
+  it("has a legend line for every mark code the CLI's legend defines, worded as the CLI", () => {
+    // The captured help's mark list: "passed/total with a mark: <code> <meaning>, ... ." Commas
+    // inside parentheses belong to the meaning.
+    const start = statusText.indexOf("passed/total with a mark: ");
+    expect(start).toBeGreaterThan(-1);
+    const rest = statusText.slice(start + "passed/total with a mark: ".length);
+    const items: string[] = [];
+    let depth = 0;
+    let current = "";
+    for (const ch of rest) {
+      if (ch === "(") depth++;
+      if (ch === ")") depth--;
+      if (depth === 0 && (ch === "," || ch === ".")) {
+        items.push(current.trim());
+        current = "";
+        if (ch === ".") break;
+        continue;
+      }
+      current += ch;
+    }
+    const codeOf = (line: string) => line.slice(0, line.indexOf(" "));
+    const cli = items.map(codeOf);
+    expect(cli).toEqual(expect.arrayContaining(["F<n>", "I", "H", "x", "-"]));
+    expect(PIPELINE_HELP.legend.map(codeOf).sort()).toEqual([...cli].sort());
+    expect([...PIPELINE_HELP.legend].sort()).toEqual([...items].sort());
+  });
+
   it("offers no filter the CLI does not have", () => {
     for (const name of [...PIPELINE_GRID_FILTERS, "after"]) {
       const flag = `--${name.replace("_", "-")}`;
