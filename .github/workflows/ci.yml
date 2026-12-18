@@ -178,6 +178,9 @@ jobs:
       # backend/src/services/collaborator-reconcile.ts: its LISTING_REFRESH_DEADLINE_MS is the copy
       # src/lib/collaborators-api.ts sets the collaborator list's deadline from. Same `dev` pairing
       # and strict: red until epic #2910 reaches dev.
+      # test/account-copy-drift.test.ts also reads shared/contract/collaborators.ts, the sibling of
+      # the account-copy contract (no variable of its own): the attestation version the invite form
+      # sends (nemar-cli#1016). Same `dev` pairing and strict.
       - uses: actions/checkout@v4
         with:
           repository: nemarOrg/nemar-cli
@@ -191,6 +194,7 @@ jobs:
             /shared/compute-state.ts
             /shared/contract/account-claim.ts
             /shared/contract/account-copy.ts
+            /shared/contract/collaborators.ts
             /shared/contract/compute-access.ts
             /shared/contract/compute-admin.ts
             /shared/contract/compute-progress.ts
