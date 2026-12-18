@@ -57,7 +57,7 @@ const HISTORY_ISSUE = "https://github.com/nemarOrg/nemar-cli/issues/2333";
               <ComputePill tone="neutral" icon="neutral" label={PIPELINE_LABELS.placeholder} />
             )}
             <MetricTile spec={spec} />
-            {landing && (
+            {landing && spec.statuses.length > 0 && (
               <ul class="pipeline-cov__statuses">
                 {spec.statuses.map((s) => (
                   <li>

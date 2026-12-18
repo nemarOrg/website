@@ -4,11 +4,11 @@
  *   NEMAR_CLI_DIR=<nemar-cli checkout of epic #2324> \
  *     bun scripts/capture-compute-pipeline-fixtures.mjs
  *
- * Nothing in the fixtures is hand-written; a case that needs a body the backend cannot be made to
- * produce (an extra key, a missing key, a broken cell) builds it inline from a fixture and says so.
+ * The mixed coverage fixture is hand-written from the newer coverage contract.
  */
 
 import { describe, expect, it } from "vitest";
+import unofferedCoverage from "../../test/fixtures/compute/admin-pipeline-coverage-unoffered.json";
 import coverage from "../../test/fixtures/compute/admin-pipeline-coverage.json";
 import grid from "../../test/fixtures/compute/admin-pipeline-grid.json";
 import runs from "../../test/fixtures/compute/admin-pipeline-run.json";
@@ -19,6 +19,7 @@ import {
   getPipelineGrid,
   getPipelineRun,
   isNotAvailable,
+  parseCoverage,
   parsePipelineCell,
   pipelineGridSearch,
 } from "./compute-pipeline-api";
@@ -78,19 +79,41 @@ describe("every captured answer parses", () => {
     expect(page.matched.total).toBe(page.rows.length);
   });
 
-  it("reads both coverage answers and a run in every captured shape", async () => {
+  it("still reads older coverage answers as offered", async () => {
     for (const c of [coverage.default, coverage.days_7]) {
       const { fetchImpl } = replay(c);
       const cov = await getPipelineCoverage(undefined, { fetch: fetchImpl });
-      expect(cov.recipes.length).toBe(c.body.recipes.length);
-      expect(cov.recipes[0].trend.length).toBe(cov.days);
+      expect(cov).toEqual({
+        ...c.body,
+        recipes: c.body.recipes.map((recipe) => ({ ...recipe, offered: true })),
+      });
     }
+  });
+
+  it("reads a run in every captured shape", async () => {
     for (const name of ["reconciled", "live", "unreadable", "unlisted"] as const) {
       const { fetchImpl, seen } = replay(runs[name]);
       const detail = await getPipelineRun(runs[name].body.run.stamp_id, { fetch: fetchImpl });
       expect(detail.checkpoints.length, name).toBe(runs[name].body.checkpoints.length);
       expect(seen[0].url).toMatch(/\/admin\/compute\/pipeline\/runs\/\d+$/);
     }
+  });
+});
+
+describe("coverage recipe availability", () => {
+  it("parses an unoffered recipe without counts or a trend", () => {
+    const { body } = unofferedCoverage;
+    expect(parseCoverage(body)).toEqual({
+      ...body,
+      recipes: [body.recipes[0], { recipe: "nemar-ica", offered: false }],
+    });
+  });
+
+  it("rejects a non-boolean offered value", () => {
+    const { body } = unofferedCoverage;
+    expect(() =>
+      parseCoverage({ ...body, recipes: [{ ...body.recipes[0], offered: "no" }] }),
+    ).toThrow(ComputeAdminApiError);
   });
 });
 

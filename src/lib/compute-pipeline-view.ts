@@ -382,7 +382,25 @@ export interface PipelineCardSpec extends KpiSpec {
 }
 
 function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
-  const recipe = displaySafeLine(c.recipe);
+  const tile = {
+    key: `pipeline.${c.recipe}`,
+    label: `${displaySafeLine(c.recipe)} coverage`,
+    delta: null,
+    anchor: null,
+    href: gridHref(c.recipe),
+    recipe: c.recipe,
+  };
+  if (!c.offered) {
+    return {
+      ...tile,
+      value: PIPELINE_LABELS.notOffered,
+      muted: true,
+      context: [],
+      spark: null,
+      placeholder: false,
+      statuses: [],
+    };
+  }
   const version = displaySafeLine(c.recipe_version);
   const sums = trendSums(c.trend);
   const context: string[] = [];
@@ -398,11 +416,9 @@ function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
   if (problems.length > 0) context.push(`now: ${problems.join(", ")}`);
   context.push(`${sums.failed} failed of ${sums.ended} ended in ${days} days`);
   return {
-    key: `pipeline.${c.recipe}`,
-    label: `${recipe} coverage`,
+    ...tile,
     value: pct ?? PIPELINE_LABELS.noEligible,
     muted: pct === null,
-    delta: null,
     context,
     spark:
       c.trend.length > 1
@@ -413,10 +429,7 @@ function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
             cadence: "daily",
           }
         : null,
-    anchor: null,
-    href: gridHref(c.recipe),
     placeholder: c.placeholder,
-    recipe: c.recipe,
     statuses: statusCounts(c.by_status),
   };
 }
@@ -427,7 +440,7 @@ export function pipelineCoverageCards(
   options: { placeholders: boolean },
 ): PipelineCardSpec[] {
   return res.recipes
-    .filter((c) => options.placeholders || !c.placeholder)
+    .filter((c) => options.placeholders || !c.offered || !c.placeholder)
     .map((c) => card(c, res.days));
 }
 

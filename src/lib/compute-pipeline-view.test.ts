@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import unofferedCoverage from "../../test/fixtures/compute/admin-pipeline-coverage-unoffered.json";
 import coverageFixture from "../../test/fixtures/compute/admin-pipeline-coverage.json";
 import gridFixture from "../../test/fixtures/compute/admin-pipeline-grid.json";
 import runFixture from "../../test/fixtures/compute/admin-pipeline-run.json";
@@ -225,13 +226,68 @@ describe("cards", () => {
     ]);
   });
 
-  it("states coverage, the failed runs over the trend, and links the grid", () => {
-    const [floor] = pipelineCoverageCards(cov, { placeholders: false });
-    expect(floor.value).toBe("33.3%");
-    expect(floor.href).toBe("/admin/pipelines/nemar-floor");
-    expect(floor.context).toContain("1 failed of 2 ended in 30 days");
-    expect(floor.spark?.cadence).toBe("daily");
-    expect(trendSums(cov.recipes[0].trend)).toEqual({ failed: 1, ended: 2 });
+  it("preserves the full card output for the captured offered recipes", () => {
+    const [floor, ica] = coverageFixture.default.body.recipes;
+    const contexts = [
+      [
+        "1 of 3 eligible datasets at recipe version 1.0.0-b1",
+        "complete 1, at any recipe version 1",
+        "now: failed 1",
+        "1 failed of 2 ended in 30 days",
+      ],
+      [
+        "0 of 3 eligible datasets at recipe version 1.0.0-b1",
+        "complete 0, at any recipe version 0",
+        "0 failed of 0 ended in 30 days",
+      ],
+    ];
+    expect(pipelineCoverageCards(cov, { placeholders: true })).toEqual(
+      [floor, ica].map((recipe, index) => ({
+        key: `pipeline.${recipe.recipe}`,
+        label: `${recipe.recipe} coverage`,
+        value: ["33.3%", "0%"][index],
+        muted: false,
+        delta: null,
+        context: contexts[index],
+        spark: {
+          label: "Failed runs",
+          points: recipe.trend.map(({ at, value }) => ({ at, value })),
+          format: "count",
+          cadence: "daily",
+        },
+        anchor: null,
+        href: `/admin/pipelines/${recipe.recipe}`,
+        placeholder: recipe.placeholder,
+        recipe: recipe.recipe,
+        statuses: Object.entries(recipe.by_status).map(([word, count]) => ({
+          word,
+          count,
+          known: true,
+        })),
+      })),
+    );
+    expect(trendSums(floor.trend)).toEqual({ failed: 1, ended: 2 });
+  });
+
+  it.each([false, true])("shows a muted unoffered recipe with placeholders=%s", (placeholders) => {
+    const mixed = parseCoverage(unofferedCoverage.body);
+    const legacy = parseCoverage(coverageFixture.days_7.body);
+    const [floor, ica] = pipelineCoverageCards(mixed, { placeholders });
+    expect(floor).toEqual(pipelineCoverageCards(legacy, { placeholders })[0]);
+    expect(ica).toEqual({
+      key: "pipeline.nemar-ica",
+      label: "nemar-ica coverage",
+      value: "Not offered by the current release",
+      muted: true,
+      delta: null,
+      context: [],
+      spark: null,
+      anchor: null,
+      href: "/admin/pipelines/nemar-ica",
+      placeholder: false,
+      recipe: "nemar-ica",
+      statuses: [],
+    });
   });
 
   it("says no eligible datasets instead of a zero percent", () => {
