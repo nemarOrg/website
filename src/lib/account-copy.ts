@@ -608,6 +608,15 @@ export const ACCOUNT_COPY = {
   // `collaborator.github.no_handle` label, as a full sentence for a response.
   "collaborator.invite.no_handle":
     "This person has no GitHub handle on their profile, so there is nothing to invite on GitHub. Ask them to add one in Settings.",
+  // The dataset owner's attestation on every invite (nemar-cli #1016; transcribed from nemar-cli
+  // dev at 4aa37a97e). `text` is shown above the invite form's button with an "I attest to this"
+  // checkbox, and its version is `COLLABORATOR_ATTESTATION_VERSION` in
+  // ./collaborator-attestation.ts; `required` is the API's 400 `attestation_required` refusal
+  // (`inviteOutcomeSentence` in ./collaborators-api.ts).
+  "collaborator.attestation.text":
+    "I am adding this person to my dataset. I take responsibility for their use of it: they will follow NEMAR's terms of use, the dataset's license and data-use conditions, and the export-control and local rules that apply to them and to the data.",
+  "collaborator.attestation.required":
+    "Adding or changing a collaborator needs the dataset owner's attestation, which this client did not send. Update your NEMAR client, then confirm the attestation.",
 
   // -------------------------------------------------------------------------
   // Recovering an existing account by the ORCID iD it lists (nemar-cli #2691,
