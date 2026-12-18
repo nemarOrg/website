@@ -70,7 +70,8 @@ const STATUS_STYLE: Readonly<Record<string, { tone: BadgeTone; icon: IconName }>
   failed: { tone: "danger", icon: "error" },
   // An interruption is the platform's failure, not the dataset's: a warning, never `failed`'s danger.
   interrupted: { tone: "warning", icon: "warn" },
-  // Automatic retry paused after repeated interruptions: it waits on an admin.
+  // Automatic retry paused after repeated interruptions, held at this dataset and recipe version
+  // until a new version of either or an admin's rerun.
   held: { tone: "warning", icon: "warn" },
 };
 
@@ -368,8 +369,8 @@ export function gridChips(
 // ---------------------------------------------------------------------------
 
 /**
- * A trend's totals. `failed` excludes interruptions; `interrupted` is `null` when no day reports it
- * (a Worker before the interruption count), never 0.
+ * A trend's totals. `failed` excludes interruptions when the Worker reports `interrupted` (an older
+ * Worker's failures include them); `interrupted` is `null` when no day reports it, never 0.
  */
 export function trendSums(trend: readonly PipelineTrendPoint[]): {
   failed: number;
@@ -428,7 +429,8 @@ function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
     context.push(`${c.covered} of ${c.eligible} eligible datasets at recipe version ${version}`);
     context.push(completeLine(c.complete, c.covered_any_version));
   }
-  // `held` sits beside the failures: a held dataset is not retried until an admin acts.
+  // `held` sits beside the failures: a held dataset is not retried automatically at this dataset
+  // and recipe version until a new version of either or an admin's rerun.
   const problems = (["failed", "interrupted", "held", "stalled", "running"] as const)
     .map((w) => [w, c.by_status[w] ?? 0] as const)
     .filter(([, n]) => n > 0)
@@ -477,7 +479,8 @@ export function statusCounts(
   byStatus: Readonly<Record<string, number>>,
 ): { word: string; count: number; known: boolean }[] {
   const has = (w: string) => Object.hasOwn(byStatus, w);
-  // A word the Worker did not count (one older than the word) is left out, never shown as 0.
+  // Unlike the CLI's `?? 0`, a word missing from `by_status` is left out, never shown as 0. Every
+  // Worker zero-fills the words it knows, so only a word newer than the Worker is ever missing.
   const known = COMPUTE_PIPELINE_GRID_STATUSES.filter(has).map((w) => ({
     word: w as string,
     count: byStatus[w],

@@ -290,9 +290,10 @@ export function parseGridPage(value: unknown): PipelineGridPage {
 }
 
 /**
- * One UTC day of the trend: failed runs that ended that day (interruptions excluded), out of all
- * that ended. `interrupted` is absent when the Worker does not report it (before nemar-cli 0.10.79),
- * which is not 0.
+ * One UTC day of the trend: failed runs that ended that day, out of all that ended. Interruptions
+ * are excluded from `value` when the Worker reports `interrupted`; an older Worker's include them.
+ * `interrupted` is absent when the Worker does not report it (before nemar-cli 0.10.79), which is
+ * not 0.
  */
 export interface PipelineTrendPoint {
   readonly at: string;
