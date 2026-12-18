@@ -230,6 +230,10 @@ describe("the collaborator attestation copy (nemar-cli #1016)", () => {
     "collaborator.attestation.required",
     "collaborator.access.differs",
     "collaborator.access.missing",
+    "collaborator.access.read_only",
+    "collaborator.access.github_owed",
+    "collaborator.access.owner_fixed",
+    "collaborator.access.change_forbidden",
     "collaborator.invite.grant_removed",
   ] as const;
 
