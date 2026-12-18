@@ -624,9 +624,10 @@ export const ACCOUNT_COPY = {
     "This collaborator already holds a different tier. Use `nemar dataset collaborator-access` to change it.",
   "collaborator.access.missing":
     "This collaborator has no dataset tier recorded. Set one with `nemar dataset collaborator-access`.",
-  // The rest of nemar-cli's tier sentences: a read-only collaborator's upload refusal, a tier change
-  // GitHub did not confirm, and the two tier-change refusals. Mirrored for the parity check only; no
-  // page here shows them (tier changes and uploads by collaborators are CLI actions).
+  // The rest of nemar-cli's tier sentences (transcribed from nemar-cli dev at 52ddbdf4e): a
+  // read-only collaborator's upload refusal, a tier change GitHub did not confirm, and the
+  // owner-fixed and not-permitted refusals. Mirrored for the parity check only; no page here shows
+  // them (tier changes, access-request approvals and collaborator uploads are CLI actions).
   "collaborator.access.read_only":
     "Your access to this dataset is read-only. Ask the dataset owner to grant write access (`nemar dataset collaborator-access`).",
   "collaborator.access.github_owed":
