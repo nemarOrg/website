@@ -8,6 +8,10 @@
 import { ACCOUNT_COPY, type AccountCopyKey, fillCopy } from "./account-copy";
 import { dashboardApiBase, readError } from "./api-base";
 import type { AuthSession } from "./auth";
+import {
+  COLLABORATOR_ATTESTATION_REQUIRED,
+  type CollaboratorGrant,
+} from "./collaborator-attestation";
 import { DashboardApiError } from "./dashboard-api";
 import { resolveSignal } from "./request-deadline";
 import type { Dataset } from "./types";
@@ -159,6 +163,9 @@ const INVITE_OUTCOME_COPY: Readonly<Record<string, AccountCopyKey>> = {
   github_handle_not_found: "collaborator.invite.handle_not_found",
   github_handle_changed: "collaborator.invite.handle_changed",
   user_no_github: "collaborator.invite.no_handle",
+  // The 400 for an invite without the current attestation version (a page loaded before the
+  // version moved, or a scripted request), shown in the form's status line.
+  [COLLABORATOR_ATTESTATION_REQUIRED]: "collaborator.attestation.required",
 };
 
 /**
@@ -225,10 +232,15 @@ export interface InviteResponse {
   readonly github_state?: CollaboratorGithubState | null;
 }
 
-/** Invite a collaborator by NEMAR username via POST /datasets/:id/invite. */
+/**
+ * Invite a collaborator by NEMAR username via POST /datasets/:id/invite, with the access tier and
+ * the owner's attestation version (`inviteGrant` in ./collaborator-attestation.ts builds both).
+ * The API refuses an invite without the current version: 400, `code: "attestation_required"`.
+ */
 export async function inviteCollaborator(
   datasetId: string,
   username: string,
+  grant: CollaboratorGrant,
   init: Init = {},
 ): Promise<InviteResponse> {
   const fetchImpl = init.fetch ?? fetch;
@@ -243,7 +255,11 @@ export async function inviteCollaborator(
       method: "POST",
       headers,
       credentials: "include",
-      body: JSON.stringify({ username }),
+      body: JSON.stringify({
+        username,
+        access: grant.access,
+        attestation: { version: grant.attestation.version },
+      }),
       signal: resolveSignal(init, COLLABORATOR_TIMEOUTS_MS.invite),
     },
   );

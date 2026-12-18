@@ -2,6 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_COPY } from "./account-copy";
 import type { AuthSession } from "./auth";
 import {
+  COLLABORATOR_ATTESTATION_VERSION,
+  type CollaboratorGrant,
+  inviteGrant,
+  inviteSubmitDisabled,
+} from "./collaborator-attestation";
+import {
   BACKEND_LISTING_REFRESH_DEADLINE_MS,
   COLLABORATOR_TIMEOUTS_MS,
   type Collaborator,
@@ -12,7 +18,14 @@ import {
   isCollaboratorManager,
   listCollaborators,
 } from "./collaborators-api";
+import type { DashboardApiError } from "./dashboard-api";
 import type { Dataset } from "./types";
+
+/** The grant an untouched, attested form sends. */
+const READ: CollaboratorGrant = {
+  access: "read",
+  attestation: { version: COLLABORATOR_ATTESTATION_VERSION },
+};
 
 function session(role: AuthSession["user"]["role"], email = "alice@example.com"): AuthSession {
   return { user: { id: "u1", email, role, status: "active" } };
@@ -109,13 +122,17 @@ describe("inviteCollaborator", () => {
       expect(url).toBe("/api/v1/datasets/nm-xyz/invite");
       expect(init.method).toBe("POST");
       expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
-      expect(init.body).toBe(JSON.stringify({ username: "bob" }));
+      expect(JSON.parse(init.body as string)).toEqual({
+        username: "bob",
+        access: "read",
+        attestation: { version: COLLABORATOR_ATTESTATION_VERSION },
+      });
       return new Response(JSON.stringify({ message: "ok", dataset_id: "nm-xyz", invitee: "bob" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
     }) as unknown as typeof fetch;
-    const out = await inviteCollaborator("nm-xyz", "bob", { fetch: fakeFetch });
+    const out = await inviteCollaborator("nm-xyz", "bob", READ, { fetch: fakeFetch });
     expect(out.invitee).toBe("bob");
   });
 
@@ -127,7 +144,9 @@ describe("inviteCollaborator", () => {
           { status: 409, headers: { "Content-Type": "application/json" } },
         ),
     ) as unknown as typeof fetch;
-    await expect(inviteCollaborator("nm-xyz", "bob", { fetch: fakeFetch })).rejects.toMatchObject({
+    await expect(
+      inviteCollaborator("nm-xyz", "bob", READ, { fetch: fakeFetch }),
+    ).rejects.toMatchObject({
       name: "DashboardApiError",
       status: 409,
       code: "not_invitable",
@@ -137,14 +156,86 @@ describe("inviteCollaborator", () => {
   it("encodes the dataset id and uses the body verbatim", async () => {
     const fakeFetch = vi.fn(async (url: string, init: RequestInit) => {
       expect(url).toBe("/api/v1/datasets/nm%2Fweird/invite");
-      expect(init.body).toBe(JSON.stringify({ username: "carol" }));
+      expect(JSON.parse(init.body as string)).toMatchObject({ username: "carol" });
       return new Response(
         JSON.stringify({ message: "ok", dataset_id: "nm/weird", invitee: "carol" }),
         { status: 200 },
       );
     }) as unknown as typeof fetch;
-    await inviteCollaborator("nm/weird", "carol", { fetch: fakeFetch });
+    await inviteCollaborator("nm/weird", "carol", READ, { fetch: fakeFetch });
     expect(fakeFetch).toHaveBeenCalledOnce();
+  });
+
+  it("sends the access the owner chose and the attestation version", async () => {
+    const bodies: unknown[] = [];
+    const fakeFetch = vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      return new Response(JSON.stringify({ message: "ok", dataset_id: "nm-xyz", invitee: "dee" }), {
+        status: 200,
+      });
+    }) as unknown as typeof fetch;
+    await inviteCollaborator("nm-xyz", "dee", inviteGrant("write", true) as CollaboratorGrant, {
+      fetch: fakeFetch,
+    });
+    expect(bodies).toEqual([
+      { username: "dee", access: "write", attestation: { version: "2026-12-1" } },
+    ]);
+  });
+
+  it("names the attestation sentence on a 400 attestation_required", async () => {
+    // The API's answer (nemar-cli backend/src/routes/datasets/collaborators.ts): the code and the
+    // contract's sentence in `error`.
+    const fakeFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            code: "attestation_required",
+            error: ACCOUNT_COPY["collaborator.attestation.required"],
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        ),
+    ) as unknown as typeof fetch;
+    const err = await inviteCollaborator("nm-xyz", "bob", READ, { fetch: fakeFetch }).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toMatchObject({
+      name: "DashboardApiError",
+      status: 400,
+      code: "attestation_required",
+    });
+    expect(inviteOutcomeSentence((err as DashboardApiError).code)).toBe(
+      ACCOUNT_COPY["collaborator.attestation.required"],
+    );
+  });
+});
+
+describe("inviteSubmitDisabled", () => {
+  it("stays disabled until the owner attests, and while an invite is out", () => {
+    expect(inviteSubmitDisabled(false, false)).toBe(true);
+    expect(inviteSubmitDisabled(true, false)).toBe(false);
+    expect(inviteSubmitDisabled(true, true)).toBe(true);
+    expect(inviteSubmitDisabled(false, true)).toBe(true);
+  });
+});
+
+describe("inviteGrant", () => {
+  it("is read with the current attestation version when the access is untouched", () => {
+    expect(inviteGrant("read", true)).toEqual({
+      access: "read",
+      attestation: { version: COLLABORATOR_ATTESTATION_VERSION },
+    });
+    expect(inviteGrant(null, true)?.access).toBe("read");
+  });
+
+  it("is write only for the write value", () => {
+    expect(inviteGrant("write", true)?.access).toBe("write");
+    expect(inviteGrant("admin", true)?.access).toBe("read");
+    expect(inviteGrant("WRITE", true)?.access).toBe("read");
+  });
+
+  it("is nothing when the owner has not attested", () => {
+    expect(inviteGrant("read", false)).toBeNull();
+    expect(inviteGrant("write", false)).toBeNull();
   });
 });
 
@@ -167,7 +258,7 @@ describe("request deadlines", () => {
 
   it("aborts a hung invite rather than leaving the form stuck", async () => {
     await expect(
-      inviteCollaborator("nm-xyz", "carol", { fetch: hangingFetch, timeoutMs: 10 }),
+      inviteCollaborator("nm-xyz", "carol", READ, { fetch: hangingFetch, timeoutMs: 10 }),
     ).rejects.toMatchObject({ name: "TimeoutError" });
   });
 
@@ -226,7 +317,7 @@ describe("deadline wiring", () => {
   // inheriting the read deadline would abort healthy invites.
   it("passes the invite deadline when inviting", async () => {
     const spy = vi.spyOn(AbortSignal, "timeout");
-    await inviteCollaborator("nm-xyz", "carol", {
+    await inviteCollaborator("nm-xyz", "carol", READ, {
       fetch: okFetch({ message: "ok", dataset_id: "nm-xyz", invitee: "carol" }),
     });
     expect(spy).toHaveBeenCalledWith(COLLABORATOR_TIMEOUTS_MS.invite);
@@ -356,7 +447,7 @@ describe("inviteCollaborator outcome codes", () => {
         }),
         { status: 200 },
       )) as unknown as typeof fetch;
-    const out = await inviteCollaborator("nm-xyz", "bob", { fetch: fakeFetch });
+    const out = await inviteCollaborator("nm-xyz", "bob", READ, { fetch: fakeFetch });
     expect(out.code).toBe("sent");
   });
 
@@ -375,7 +466,9 @@ describe("inviteCollaborator outcome codes", () => {
         }),
         { status: 503, headers: { "Content-Type": "application/json" } },
       )) as unknown as typeof fetch;
-    await expect(inviteCollaborator("nm-xyz", "bob", { fetch: fakeFetch })).rejects.toMatchObject({
+    await expect(
+      inviteCollaborator("nm-xyz", "bob", READ, { fetch: fakeFetch }),
+    ).rejects.toMatchObject({
       name: "DashboardApiError",
       status: 503,
       code: "github_unavailable",
