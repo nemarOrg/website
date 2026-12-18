@@ -371,9 +371,8 @@ function percent(part: number, whole: number): string | null {
   return `${Math.round((part / whole) * 1000) / 10}%`;
 }
 
-/** A coverage card's KPI, linked to its grid. */
+/** A coverage card's KPI, linked to its grid when the release offers the recipe. */
 export interface PipelineCardSpec extends KpiSpec {
-  readonly href: string;
   readonly placeholder: boolean;
   /** The recipe's raw name, for its links. */
   readonly recipe: string;
@@ -382,7 +381,24 @@ export interface PipelineCardSpec extends KpiSpec {
 }
 
 function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
-  const recipe = displaySafeLine(c.recipe);
+  const tile = {
+    key: `pipeline.${c.recipe}`,
+    label: `${displaySafeLine(c.recipe)} coverage`,
+    delta: null,
+    anchor: null,
+    recipe: c.recipe,
+  };
+  if (!c.offered) {
+    return {
+      ...tile,
+      value: PIPELINE_LABELS.notOffered,
+      muted: true,
+      context: [],
+      spark: null,
+      placeholder: false,
+      statuses: [],
+    };
+  }
   const version = displaySafeLine(c.recipe_version);
   const sums = trendSums(c.trend);
   const context: string[] = [];
@@ -398,11 +414,10 @@ function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
   if (problems.length > 0) context.push(`now: ${problems.join(", ")}`);
   context.push(`${sums.failed} failed of ${sums.ended} ended in ${days} days`);
   return {
-    key: `pipeline.${c.recipe}`,
-    label: `${recipe} coverage`,
+    ...tile,
+    href: gridHref(c.recipe),
     value: pct ?? PIPELINE_LABELS.noEligible,
     muted: pct === null,
-    delta: null,
     context,
     spark:
       c.trend.length > 1
@@ -413,21 +428,18 @@ function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
             cadence: "daily",
           }
         : null,
-    anchor: null,
-    href: gridHref(c.recipe),
     placeholder: c.placeholder,
-    recipe: c.recipe,
     statuses: statusCounts(c.by_status),
   };
 }
 
-/** One card per recipe; the overview leaves placeholder recipes out, the landing page keeps them. */
+/** Both pages show unoffered recipes. Only the landing page shows placeholders. */
 export function pipelineCoverageCards(
   res: PipelineCoverage,
   options: { placeholders: boolean },
 ): PipelineCardSpec[] {
   return res.recipes
-    .filter((c) => options.placeholders || !c.placeholder)
+    .filter((c) => options.placeholders || !c.offered || !c.placeholder)
     .map((c) => card(c, res.days));
 }
 

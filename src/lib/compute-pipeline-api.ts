@@ -296,9 +296,15 @@ export interface PipelineTrendPoint {
   readonly total: number;
 }
 
-export interface PipelineCoverageCard extends PipelineRecipeSummary {
+/** An offered recipe has a summary and trend. Workers before nemar-cli 0.10.78 omitted the flag. */
+export interface PipelineOfferedCard extends PipelineRecipeSummary {
+  readonly offered: true;
   readonly trend: readonly PipelineTrendPoint[];
 }
+
+export type PipelineCoverageCard =
+  | PipelineOfferedCard
+  | { readonly recipe: string; readonly offered: false };
 
 export interface PipelineCoverage {
   readonly as_of: string;
@@ -311,13 +317,20 @@ export function parseCoverage(value: unknown): PipelineCoverage {
   return {
     as_of: str(d.as_of),
     days: int(d.days),
-    recipes: arr(d.recipes).map((r) => ({
-      ...summary(r),
-      trend: arr(dict(r).trend).map((p) => {
-        const x = dict(p);
-        return { at: str(x.at), value: int(x.value), total: int(x.total) };
-      }),
-    })),
+    recipes: arr(d.recipes).map((recipe): PipelineCoverageCard => {
+      const r = dict(recipe);
+      // A Worker before nemar-cli 0.10.78 omitted `offered` for offered recipes.
+      const offered = r.offered === undefined ? true : bool(r.offered);
+      if (!offered) return { recipe: str(r.recipe), offered: false };
+      return {
+        ...summary(r),
+        offered: true,
+        trend: arr(r.trend).map((p) => {
+          const x = dict(p);
+          return { at: str(x.at), value: int(x.value), total: int(x.total) };
+        }),
+      };
+    }),
   };
 }
 

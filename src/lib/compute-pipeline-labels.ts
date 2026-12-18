@@ -54,6 +54,7 @@ export const PIPELINE_LABELS = {
   unreadable: "unreadable",
   placeholder: "placeholder",
   noEligible: "No eligible datasets",
+  notOffered: "Not offered by the current release",
   noRecipes: "The registry lists no recipes.",
   noMatches: "No datasets match these filters.",
   noMore: "No more datasets on this page.",
