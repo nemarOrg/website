@@ -289,11 +289,16 @@ export function parseGridPage(value: unknown): PipelineGridPage {
   };
 }
 
-/** One UTC day of the trend: failed runs that ended that day, out of all that ended. */
+/**
+ * One UTC day of the trend: failed runs that ended that day (interruptions excluded), out of all
+ * that ended. `interrupted` is absent when the Worker does not report it (before nemar-cli 0.10.79),
+ * which is not 0.
+ */
 export interface PipelineTrendPoint {
   readonly at: string;
   readonly value: number;
   readonly total: number;
+  readonly interrupted?: number;
 }
 
 /** An offered recipe has a summary and trend. Workers before nemar-cli 0.10.78 omitted the flag. */
@@ -327,7 +332,10 @@ export function parseCoverage(value: unknown): PipelineCoverage {
         offered: true,
         trend: arr(r.trend).map((p) => {
           const x = dict(p);
-          return { at: str(x.at), value: int(x.value), total: int(x.total) };
+          const point = { at: str(x.at), value: int(x.value), total: int(x.total) };
+          return x.interrupted === undefined
+            ? point
+            : { ...point, interrupted: int(x.interrupted) };
         }),
       };
     }),
