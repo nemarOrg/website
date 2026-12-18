@@ -2,8 +2,8 @@
  * The owner's attestation and the collaborator's access tier on an invite, as nemar-cli's API
  * accepts them on `POST /datasets/:id/invite` (nemar-cli `shared/contract/collaborators.ts`, ADR
  * "A collaborator grant records what GitHub confirmed"). Written out, not imported: the two repos
- * share no package, and `test/collaborator-attestation-drift.test.ts` compares each value here with
- * the contract file.
+ * share no package, and `test/account-copy-drift.test.ts` compares each of the three constants
+ * with the contract file.
  *
  * The version names the attestation sentence (`collaborator.attestation.text`); the API refuses an
  * invite whose version is missing or not the current one with 400 and
@@ -23,7 +23,7 @@ export type CollaboratorAccess = (typeof COLLABORATOR_ACCESS)[number];
 /** What an invite carries besides the username. */
 export interface CollaboratorGrant {
   readonly access: CollaboratorAccess;
-  readonly attestation: { readonly version: string };
+  readonly attestation: { readonly version: typeof COLLABORATOR_ATTESTATION_VERSION };
 }
 
 /**

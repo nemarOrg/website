@@ -11,6 +11,7 @@ import {
   BACKEND_LISTING_REFRESH_DEADLINE_MS,
   COLLABORATOR_TIMEOUTS_MS,
   type Collaborator,
+  InviteRefusedError,
   collaboratorGithubLabel,
   collaboratorStaleNote,
   inviteCollaborator,
@@ -205,6 +206,75 @@ describe("inviteCollaborator", () => {
     });
     expect(inviteOutcomeSentence((err as DashboardApiError).code)).toBe(
       ACCOUNT_COPY["collaborator.attestation.required"],
+    );
+  });
+});
+
+describe("invite refusals", () => {
+  function refusing(status: number, body: unknown): typeof fetch {
+    return (async () =>
+      new Response(JSON.stringify(body), {
+        status,
+        statusText: "Status Text",
+      })) as unknown as typeof fetch;
+  }
+
+  it("shows the route's own error sentence when it sends no message (403, 404, schema 400)", async () => {
+    for (const [status, error] of [
+      [403, "Only dataset owner or admin can invite collaborators"],
+      [404, "Dataset not found"],
+      [400, "Invalid request body"],
+    ] as const) {
+      const err = await inviteCollaborator("nm-xyz", "bob", READ, {
+        fetch: refusing(status, { error }),
+      }).catch((e: unknown) => e);
+      expect(err).toMatchObject({ status, message: `Invite failed: ${error}`, code: undefined });
+    }
+  });
+
+  it("keeps a legacy word in error as the code, and the message as the sentence", async () => {
+    const err = await inviteCollaborator("nm-xyz", "bob", READ, {
+      fetch: refusing(409, { error: "not_invitable", message: "Already a collaborator" }),
+    }).catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      code: "not_invitable",
+      message: "Invite failed: Already a collaborator",
+      serverMessage: "Already a collaborator",
+    });
+  });
+
+  it("falls back to the status text when the body carries no sentence", async () => {
+    const err = await inviteCollaborator("nm-xyz", "bob", READ, {
+      fetch: refusing(500, {}),
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(InviteRefusedError);
+    expect((err as Error).message).toBe("Invite failed: Status Text");
+  });
+
+  it("names the tier and removed-grant refusals", async () => {
+    // As the route answers them (nemar-cli grantBody): `error` and `message` both the sentence.
+    for (const [code, key] of [
+      ["collaborator_access_differs", "collaborator.access.differs"],
+      ["grant_removed", "collaborator.invite.grant_removed"],
+    ] as const) {
+      const sentence = ACCOUNT_COPY[key];
+      const err = (await inviteCollaborator("nm-xyz", "bob", READ, {
+        fetch: refusing(409, { error: sentence, code, message: sentence }),
+      }).catch((e: unknown) => e)) as InviteRefusedError;
+      expect(err.code).toBe(code);
+      expect(inviteOutcomeSentence(err.code, err.serverMessage)).toBe(sentence);
+    }
+  });
+
+  it("names a missing tier when collaborator_access_differs carries that sentence", () => {
+    const missing = ACCOUNT_COPY["collaborator.access.missing"];
+    expect(inviteOutcomeSentence("collaborator_access_differs", missing)).toBe(missing);
+    expect(inviteOutcomeSentence("collaborator_access_differs", "something else")).toBe(
+      ACCOUNT_COPY["collaborator.access.differs"],
+    );
+    // The alternate belongs to its code only.
+    expect(inviteOutcomeSentence("grant_removed", missing)).toBe(
+      ACCOUNT_COPY["collaborator.invite.grant_removed"],
     );
   });
 });

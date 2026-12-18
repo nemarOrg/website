@@ -149,9 +149,10 @@ export function collaboratorStaleNote(
 }
 
 /**
- * The sentence for each `code` of `POST /datasets/:id/invite` (nemar-cli
- * `COLLABORATOR_INVITE_COPY`). Each says whether anything was sent, because GitHub mails the
- * invitee.
+ * The sentence for each `code` of `POST /datasets/:id/invite`: nemar-cli's
+ * `COLLABORATOR_INVITE_COPY`, plus its attestation refusal (`COLLABORATOR_ATTESTATION_REQUIRED`,
+ * a 400 answered before any grant is looked at). Each invite sentence says whether anything was
+ * sent, because GitHub mails the invitee.
  */
 const INVITE_OUTCOME_COPY: Readonly<Record<string, AccountCopyKey>> = {
   sent: "collaborator.invite.sent",
@@ -163,9 +164,21 @@ const INVITE_OUTCOME_COPY: Readonly<Record<string, AccountCopyKey>> = {
   github_handle_not_found: "collaborator.invite.handle_not_found",
   github_handle_changed: "collaborator.invite.handle_changed",
   user_no_github: "collaborator.invite.no_handle",
+  collaborator_access_differs: "collaborator.access.differs",
+  grant_removed: "collaborator.invite.grant_removed",
   // The 400 for an invite without the current attestation version (a page loaded before the
   // version moved, or a scripted request), shown in the form's status line.
   [COLLABORATOR_ATTESTATION_REQUIRED]: "collaborator.attestation.required",
+};
+
+/**
+ * Another sentence a code may carry in its `message`: `collaborator_access_differs` says
+ * `collaborator.access.missing` when the collaborator has no tier recorded (nemar-cli
+ * `accessConflict`, backend/src/services/collaborator-grants.ts). Taken only when the message is
+ * that sentence exactly.
+ */
+const INVITE_OUTCOME_ALTERNATES: Readonly<Record<string, readonly AccountCopyKey[]>> = {
+  collaborator_access_differs: ["collaborator.access.missing"],
 };
 
 /**
@@ -173,13 +186,18 @@ const INVITE_OUTCOME_COPY: Readonly<Record<string, AccountCopyKey>> = {
  *
  * `still_pending` carries the day the open invitation was sent, which the answer does not send on
  * its own: the API's `message` is that same sentence with the day filled, so it is used when it
- * has exactly the declared shape, and nothing is shown from it otherwise.
+ * has exactly the declared shape, and nothing is shown from it otherwise. A code with an
+ * alternate sentence (`INVITE_OUTCOME_ALTERNATES`) shows it when the `message` is exactly it.
  */
 export function inviteOutcomeSentence(
   code: string | null | undefined,
   serverMessage?: unknown,
 ): string | undefined {
   if (!code || !Object.hasOwn(INVITE_OUTCOME_COPY, code)) return undefined;
+  const alternate = (INVITE_OUTCOME_ALTERNATES[code] ?? [])
+    .map((key) => ACCOUNT_COPY[key])
+    .find((sentence) => sentence === serverMessage);
+  if (alternate) return alternate;
   const template = ACCOUNT_COPY[INVITE_OUTCOME_COPY[code]];
   if (!/\{\w+\}/.test(template)) return template;
   return typeof serverMessage === "string" && filledFrom(template, serverMessage)
@@ -263,26 +281,49 @@ export async function inviteCollaborator(
       signal: resolveSignal(init, COLLABORATOR_TIMEOUTS_MS.invite),
     },
   );
-  if (!res.ok) {
-    // The outcome word is in `code`; `error` carries the sentence on these refusals (a released CLI
-    // prints `error`), except `user_no_github`, and on refusals from before the codes existed.
-    const outcome = await res
-      .clone()
-      .json()
-      .then((body: unknown) =>
-        body && typeof body === "object" && typeof (body as { code?: unknown }).code === "string"
-          ? (body as { code: string }).code
-          : undefined,
-      )
-      .catch(() => undefined);
-    const detail = await readError(res);
-    throw new DashboardApiError(
-      `Invite failed: ${detail.message ?? res.statusText}`,
-      res.status,
-      outcome ?? detail.code,
-    );
-  }
+  if (!res.ok) throw await inviteRefusal(res);
   return (await res.json()) as InviteResponse;
+}
+
+/** A refused invite: the server's `code` and the sentence it sent, as read by `inviteRefusal`. */
+export class InviteRefusedError extends DashboardApiError {
+  /** The answer's `message`, else its `error` when that is a sentence; undefined when neither. */
+  readonly serverMessage?: string;
+  constructor(message: string, status: number, code?: string, serverMessage?: string) {
+    super(message, status, code);
+    this.name = "DashboardApiError";
+    this.serverMessage = serverMessage;
+  }
+}
+
+/**
+ * Read a refused invite. The outcome word is in `code`; refusals from before the codes existed put
+ * a word in `error` instead (`not_invitable`), and the route's own refusals (403, 404, the schema
+ * 400) send only a sentence in `error`. The sentence is `message` when sent, else that `error`
+ * sentence, else the status text.
+ */
+async function inviteRefusal(res: Response): Promise<InviteRefusedError> {
+  let body: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = await res.json();
+    if (parsed && typeof parsed === "object") body = parsed as Record<string, unknown>;
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) throw err;
+  }
+  const text = (key: string): string | undefined =>
+    typeof body[key] === "string" && (body[key] as string).length > 0
+      ? (body[key] as string)
+      : undefined;
+  const error = text("error");
+  // A word (`not_invitable`) is a code; anything with a space is a sentence.
+  const errorIsWord = error !== undefined && /^[a-z0-9_]+$/.test(error);
+  const serverMessage = text("message") ?? (errorIsWord ? undefined : error);
+  return new InviteRefusedError(
+    `Invite failed: ${serverMessage ?? res.statusText}`,
+    res.status,
+    text("code") ?? (errorIsWord ? error : undefined),
+    serverMessage,
+  );
 }
 
 /**
