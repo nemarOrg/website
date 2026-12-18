@@ -159,3 +159,22 @@ export function extractStringConstant(source: string, name: string): string | un
   );
   return m ? (JSON.parse(`"${m[1]}"`) as string) : undefined;
 }
+
+/**
+ * `export const NAME = ["a", "b"] as const;` (`as const` optional) -> the strings in order;
+ * undefined when absent or when any element is not a plain double-quoted literal.
+ */
+export function extractStringArrayConstant(source: string, name: string): string[] | undefined {
+  const m = stripComments(source).match(
+    new RegExp(
+      String.raw`export\s+const\s+${name}\s*(?::[^=]+)?=\s*\[([^\]]*)\]\s*(?:as\s+const\s*)?;`,
+    ),
+  );
+  if (!m) return undefined;
+  const items = m[1]
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+  if (!items.every((item) => /^"(?:[^"\\\n]|\\.)*"$/.test(item))) return undefined;
+  return items.map((item) => JSON.parse(item) as string);
+}

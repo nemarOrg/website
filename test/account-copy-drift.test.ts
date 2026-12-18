@@ -41,10 +41,17 @@
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_COPY } from "../src/lib/account-copy";
 import {
+  COLLABORATOR_ACCESS,
   COLLABORATOR_ATTESTATION_REQUIRED,
   COLLABORATOR_ATTESTATION_VERSION,
 } from "../src/lib/collaborator-attestation";
-import { compareCopy, extractCopy, extractStringConstant, formatDifference } from "./copy-drift";
+import {
+  compareCopy,
+  extractCopy,
+  extractStringArrayConstant,
+  extractStringConstant,
+  formatDifference,
+} from "./copy-drift";
 
 /**
  * `node:fs`, reached without a static import.
@@ -196,6 +203,25 @@ describe("extractStringConstant", () => {
   });
 });
 
+describe("extractStringArrayConstant", () => {
+  const SOURCE = [
+    '// export const COLLABORATOR_ACCESS = ["admin"] as const;',
+    'export const COLLABORATOR_ACCESS = ["read", "write"] as const;',
+    'export const PLAIN = ["a"];',
+    'export const MIXED = ["a", OTHER] as const;',
+  ].join("\n");
+
+  it("reads a list of double-quoted literals, in order", () => {
+    expect(extractStringArrayConstant(SOURCE, "COLLABORATOR_ACCESS")).toEqual(["read", "write"]);
+    expect(extractStringArrayConstant(SOURCE, "PLAIN")).toEqual(["a"]);
+  });
+
+  it("reads nothing from a list with a non-literal element or an absent name", () => {
+    expect(extractStringArrayConstant(SOURCE, "MIXED")).toBeUndefined();
+    expect(extractStringArrayConstant(SOURCE, "ABSENT")).toBeUndefined();
+  });
+});
+
 describe("compareCopy", () => {
   const ours = new Map([
     ["tier.base.label", "Base access"],
@@ -292,7 +318,7 @@ describe.skipIf(SHOULD_SKIP)("website copy vs the nemar-cli contract", () => {
   // The attestation sentence above is named by a version in `collaborators.ts`, which sits beside
   // `account-copy.ts` in nemar-cli's shared/contract/ (CI's sparse checkout carries both). The
   // invite form sends this site's copy of the version; the API refuses any other one.
-  it("sends the attestation version and reads the refusal code nemar-cli declares", () => {
+  it("sends the attestation version and access words, and reads the refusal code nemar-cli declares", () => {
     const sibling = (CONTRACT_PATH as string).replace(/account-copy\.ts$/, "collaborators.ts");
     expect(
       fs.existsSync(sibling),
@@ -305,5 +331,8 @@ describe.skipIf(SHOULD_SKIP)("website copy vs the nemar-cli contract", () => {
     expect(extractStringConstant(source, "COLLABORATOR_ATTESTATION_REQUIRED")).toBe(
       COLLABORATOR_ATTESTATION_REQUIRED,
     );
+    expect(extractStringArrayConstant(source, "COLLABORATOR_ACCESS")).toEqual([
+      ...COLLABORATOR_ACCESS,
+    ]);
   });
 });
