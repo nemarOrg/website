@@ -44,6 +44,20 @@ describe("InviteCollaboratorForm", () => {
     );
   });
 
+  it("names the attestation sentence as the checkbox's description", () => {
+    const id = tagWith("data-invite-attestation-text").match(/\sid="([^"]+)"/)?.[1];
+    expect(id).toBe("invite-attestation-nm000001");
+    expect(tagWith("data-invite-attest")).toContain(`aria-describedby="${id}"`);
+  });
+
+  it("asks the browser not to restore the access or the attestation", () => {
+    expect(tagWith("data-invite-form")).toMatch(/autocomplete="off"/);
+    expect(tagWith("data-invite-attest")).toMatch(/autocomplete="off"/);
+    for (const radio of html.match(/<input[^>]*data-invite-access[^>]*>/g) ?? []) {
+      expect(radio).toMatch(/autocomplete="off"/);
+    }
+  });
+
   it("serves the submit button disabled", () => {
     expect(tagWith("data-invite-submit")).toMatch(/\sdisabled[\s>=]/);
   });
