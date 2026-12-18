@@ -296,6 +296,7 @@ export interface PipelineTrendPoint {
   readonly total: number;
 }
 
+/** An offered recipe has a summary and trend. Workers before nemar-cli 0.10.78 omitted the flag. */
 export interface PipelineOfferedCard extends PipelineRecipeSummary {
   readonly offered: true;
   readonly trend: readonly PipelineTrendPoint[];
@@ -318,6 +319,7 @@ export function parseCoverage(value: unknown): PipelineCoverage {
     days: int(d.days),
     recipes: arr(d.recipes).map((recipe): PipelineCoverageCard => {
       const r = dict(recipe);
+      // A Worker before nemar-cli 0.10.78 omitted `offered` for offered recipes.
       const offered = r.offered === undefined ? true : bool(r.offered);
       if (!offered) return { recipe: str(r.recipe), offered: false };
       return {

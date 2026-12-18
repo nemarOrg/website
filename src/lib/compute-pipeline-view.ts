@@ -371,9 +371,8 @@ function percent(part: number, whole: number): string | null {
   return `${Math.round((part / whole) * 1000) / 10}%`;
 }
 
-/** A coverage card's KPI, linked to its grid. */
+/** A coverage card's KPI, linked to its grid when the release offers the recipe. */
 export interface PipelineCardSpec extends KpiSpec {
-  readonly href: string;
   readonly placeholder: boolean;
   /** The recipe's raw name, for its links. */
   readonly recipe: string;
@@ -387,7 +386,6 @@ function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
     label: `${displaySafeLine(c.recipe)} coverage`,
     delta: null,
     anchor: null,
-    href: gridHref(c.recipe),
     recipe: c.recipe,
   };
   if (!c.offered) {
@@ -417,6 +415,7 @@ function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
   context.push(`${sums.failed} failed of ${sums.ended} ended in ${days} days`);
   return {
     ...tile,
+    href: gridHref(c.recipe),
     value: pct ?? PIPELINE_LABELS.noEligible,
     muted: pct === null,
     context,
@@ -434,7 +433,7 @@ function card(c: PipelineCoverageCard, days: number): PipelineCardSpec {
   };
 }
 
-/** One card per recipe; the overview leaves placeholder recipes out, the landing page keeps them. */
+/** Both pages show unoffered recipes. Only the landing page shows placeholders. */
 export function pipelineCoverageCards(
   res: PipelineCoverage,
   options: { placeholders: boolean },

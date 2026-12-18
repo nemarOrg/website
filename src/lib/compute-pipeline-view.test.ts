@@ -1,7 +1,9 @@
 /**
  * The admin Pipelines tab's view models, over the fixtures captured from the REAL nemar-cli routes
- * (`scripts/capture-compute-pipeline-fixtures.mjs`). A word the backend cannot be made to send at
- * this commit (an unknown mark or status) is built inline and says so.
+ * (`scripts/capture-compute-pipeline-fixtures.mjs`), plus admin-pipeline-coverage-unoffered.json,
+ * hand-written from ComputePipelineCoverageResponseSchema in nemar-cli v0.10.78.
+ * A word the backend cannot be made to send at this commit (an unknown mark or status) is built
+ * inline and says so.
  */
 
 import { describe, expect, it } from "vitest";
@@ -274,6 +276,7 @@ describe("cards", () => {
     const legacy = parseCoverage(coverageFixture.days_7.body);
     const [floor, ica] = pipelineCoverageCards(mixed, { placeholders });
     expect(floor).toEqual(pipelineCoverageCards(legacy, { placeholders })[0]);
+    expect(ica).not.toHaveProperty("href");
     expect(ica).toEqual({
       key: "pipeline.nemar-ica",
       label: "nemar-ica coverage",
@@ -283,7 +286,6 @@ describe("cards", () => {
       context: [],
       spark: null,
       anchor: null,
-      href: "/admin/pipelines/nemar-ica",
       placeholder: false,
       recipe: "nemar-ica",
       statuses: [],

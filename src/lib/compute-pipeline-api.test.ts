@@ -4,7 +4,11 @@
  *   NEMAR_CLI_DIR=<nemar-cli checkout of epic #2324> \
  *     bun scripts/capture-compute-pipeline-fixtures.mjs
  *
- * The mixed coverage fixture is hand-written from the newer coverage contract.
+ * Nothing except admin-pipeline-coverage-unoffered.json in the fixtures is hand-written.
+ * That fixture follows ComputePipelineCoverageResponseSchema in nemar-cli v0.10.78 because the
+ * capture script runs where all recipes are offered.
+ * A case that needs a body the backend cannot be made to produce (an extra key, a missing key,
+ * a broken cell) builds it inline from a fixture and says so.
  */
 
 import { describe, expect, it } from "vitest";
@@ -115,6 +119,14 @@ describe("coverage recipe availability", () => {
       parseCoverage({ ...body, recipes: [{ ...body.recipes[0], offered: "no" }] }),
     ).toThrow(ComputeAdminApiError);
   });
+
+  it.each([{ recipe: "nemar-ica", offered: true }, { recipe: "nemar-ica" }])(
+    "rejects an offered recipe without counts: %j",
+    (recipe) => {
+      const { body } = unofferedCoverage;
+      expect(() => parseCoverage({ ...body, recipes: [recipe] })).toThrow(ComputeAdminApiError);
+    },
+  );
 });
 
 describe("an open contract", () => {
