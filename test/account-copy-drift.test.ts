@@ -40,7 +40,11 @@
 
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_COPY } from "../src/lib/account-copy";
-import { compareCopy, extractCopy, formatDifference } from "./copy-drift";
+import {
+  COLLABORATOR_ATTESTATION_REQUIRED,
+  COLLABORATOR_ATTESTATION_VERSION,
+} from "../src/lib/collaborator-attestation";
+import { compareCopy, extractCopy, extractStringConstant, formatDifference } from "./copy-drift";
 
 /**
  * `node:fs`, reached without a static import.
@@ -172,6 +176,26 @@ describe("the extractor", () => {
   });
 });
 
+describe("extractStringConstant", () => {
+  const SOURCE = [
+    '/** Not this: export const COLLABORATOR_ATTESTATION_VERSION = "1999-01-1"; */',
+    '// export const COLLABORATOR_ATTESTATION_VERSION = "1999-01-2";',
+    'export const COLLABORATOR_ATTESTATION_VERSION = "2026-12-1";',
+    'export const TYPED: string = "with \\"quotes\\"";',
+    "export const COMPUTED = `v${1}`;",
+  ].join("\n");
+
+  it("reads a double-quoted literal, an annotation allowed", () => {
+    expect(extractStringConstant(SOURCE, "COLLABORATOR_ATTESTATION_VERSION")).toBe("2026-12-1");
+    expect(extractStringConstant(SOURCE, "TYPED")).toBe('with "quotes"');
+  });
+
+  it("reads nothing from a comment, a template literal or an absent name", () => {
+    expect(extractStringConstant(SOURCE, "COMPUTED")).toBeUndefined();
+    expect(extractStringConstant(SOURCE, "ABSENT")).toBeUndefined();
+  });
+});
+
 describe("compareCopy", () => {
   const ours = new Map([
     ["tier.base.label", "Base access"],
@@ -263,5 +287,23 @@ describe.skipIf(SHOULD_SKIP)("website copy vs the nemar-cli contract", () => {
       result.unmirrored,
       `Keys missing from ${found}. Every website copy key is meant to be mirrored in the contract; add them there (or remove them here).`,
     ).toEqual([]);
+  });
+
+  // The attestation sentence above is named by a version in `collaborators.ts`, which sits beside
+  // `account-copy.ts` in nemar-cli's shared/contract/ (CI's sparse checkout carries both). The
+  // invite form sends this site's copy of the version; the API refuses any other one.
+  it("sends the attestation version and reads the refusal code nemar-cli declares", () => {
+    const sibling = (CONTRACT_PATH as string).replace(/account-copy\.ts$/, "collaborators.ts");
+    expect(
+      fs.existsSync(sibling),
+      `${sibling} is missing; the sparse checkout in .github/workflows/ci.yml must carry shared/contract/collaborators.ts beside account-copy.ts.`,
+    ).toBe(true);
+    const source = fs.readFileSync(sibling, "utf8");
+    expect(extractStringConstant(source, "COLLABORATOR_ATTESTATION_VERSION")).toBe(
+      COLLABORATOR_ATTESTATION_VERSION,
+    );
+    expect(extractStringConstant(source, "COLLABORATOR_ATTESTATION_REQUIRED")).toBe(
+      COLLABORATOR_ATTESTATION_REQUIRED,
+    );
   });
 });
