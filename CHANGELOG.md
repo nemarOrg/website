@@ -33,6 +33,7 @@ The release pull request from `staging` to `main` moves those entries under the 
 
 ### Changed
 
+- The collaborators page subtitle describes both tiers instead of push access only ([#664](https://github.com/nemarOrg/website/pull/664); nemarOrg/nemar-cli#1016).
 - **Recipes the current release does not offer stay visible** ([#659](https://github.com/nemarOrg/website/pull/659); nemarOrg/website#658, nemarOrg/nemar-cli#3269).
   The admin pipeline coverage view shows a recipe the current release does not offer as a muted "not offered" card, with no details link, trend or status links, instead of failing to load.
   Coverage answers from older Workers still parse.
