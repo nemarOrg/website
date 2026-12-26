@@ -9,17 +9,23 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AuthSession } from "../src/lib/auth";
-import { ADMIN_VIEW_SENTENCES } from "../src/lib/pipeline-quality-labels";
+import { ADMIN_VIEW_SENTENCES, PIPELINE_QUALITY_LABELS } from "../src/lib/pipeline-quality-labels";
 import {
   adminFiles,
   adminSentence,
   drillGroups,
   fetchAdminRecord,
+  mountAdminDrill,
   skippedByTab,
   skippedText,
 } from "../src/lib/quality-views/admin-drill";
 import { proxyAdminQuality } from "../src/lib/quality-views/admin-proxy";
 import { PANEL_SENTENCES } from "../src/lib/quality-views/panel-words";
+import type { QualityRecord } from "../src/lib/quality-views/record";
+import { channelsNotAssessed, recordMetrics } from "../src/lib/quality-views/record-metrics";
+import { textOf, toHtml, walk } from "../src/lib/quality-views/tree";
+import { inThreadWorker } from "../src/lib/quality-views/worker";
+import { SensorFieldClient } from "../src/lib/quality-views/worker-client";
 import { nodeFs, repoPath } from "./node";
 
 const fs = await nodeFs();
@@ -27,6 +33,7 @@ const ROUTE = "test/fixtures/quality-views/route";
 const json = (p: string) => JSON.parse(fs.readFileSync(repoPath(p), "utf8"));
 const captured = json(`${ROUTE}/record.json`);
 const provenance = json(`${ROUTE}/provenance.json`);
+const floor = json("test/fixtures/quality-views/floor-run-512.json");
 const files = json(`${ROUTE}/files.json`) as Record<string, unknown>;
 const RECORDING = provenance.recording as string;
 const ASK = {
@@ -60,6 +67,13 @@ beforeAll(async () => {
       res.statusCode = refusal.status;
       res.setHeader("content-type", "application/json");
       return res.end(JSON.stringify({ error: refusal.word }));
+    }
+    const floorPrefix = "/admin/compute/pipeline/runs/512/quality/record/";
+    if (req.url.startsWith(floorPrefix)) {
+      const body = floor.records[decodeURIComponent(req.url.slice(floorPrefix.length))];
+      res.statusCode = body ? 200 : 404;
+      res.setHeader("content-type", "application/json");
+      return res.end(JSON.stringify(body ?? { error: "quality_not_found" }));
     }
     const prefix = "/admin/compute/pipeline/runs/8/quality/";
     const rest = req.url.slice(prefix.length);
@@ -194,5 +208,194 @@ describe("views the run did not write (views_skipped)", () => {
     expect(await skippedText({ key: "odd", reason: "brand_new_reason" })).toBe(
       `The view odd was not written for this recording: ${PANEL_SENTENCES.skipped_unknown}.`,
     );
+  });
+});
+
+const SUB1 = "sub-1/eeg/sub-1_task-rest_eeg.set";
+const SUB2 = "sub-2/eeg/sub-2_task-rest_eeg.set";
+
+async function floorMetrics(recording: string): Promise<QualityRecord["metrics"]> {
+  refusal = null;
+  const outcome = await fetchAdminRecord(
+    { stampId: 512, datasetId: "nm099999", recipe: "nemar-floor", recording },
+    { fetch: browserFetch },
+  );
+  if (outcome.kind !== "ok") throw new Error(outcome.word);
+  return outcome.record.metrics;
+}
+
+/** The table's rows by metric name: value, range, description. */
+function rowsOf(metrics: QualityRecord["metrics"]): Record<string, string[]> {
+  const body = [...walk(recordMetrics(metrics)!)].find((e) => e.tag === "tbody")!;
+  return Object.fromEntries(
+    body.children.map((row) => {
+      if (typeof row === "string") throw new Error(row);
+      const [name, ...cells] = row.children.map(textOf);
+      return [name, cells];
+    }),
+  );
+}
+
+describe("a record's measurements", () => {
+  it("prints each stored value with its unit, and a null as not measured", async () => {
+    const one = rowsOf(await floorMetrics(SUB1));
+    expect(Object.fromEntries(Object.entries(one).map(([k, v]) => [k, v[0]]))).toEqual({
+      nSignalChannels: "128",
+      nGoodChannels: "not measured",
+      nNotAssessedChannels: "1",
+      percentGoodChannels: "not measured",
+      percentGoodSamples: "87.7818\u00a0%",
+      lineNoiseBeforeDb: "3.909\u00a0dB",
+      lineNoiseAfterDb: "3.909\u00a0dB",
+      lineNoiseResidualDb: "not measured",
+    });
+    const two = rowsOf(await floorMetrics(SUB2));
+    expect(Object.fromEntries(Object.entries(two).map(([k, v]) => [k, v[0]]))).toEqual({
+      nSignalChannels: "128",
+      nGoodChannels: "126",
+      percentGoodChannels: "98.4375\u00a0%",
+      percentGoodSamples: "81.9808\u00a0%",
+      lineNoiseBeforeDb: "14.766\u00a0dB",
+      lineNoiseAfterDb: "-0.136\u00a0dB",
+      lineNoiseResidualDb: "0.931\u00a0dB",
+    });
+    expect(two.nGoodChannels.slice(1)).toEqual([
+      "0 or more",
+      "EEG channels the floor judged good.",
+    ]);
+    expect(two.percentGoodChannels[1]).toBe("0 to 100");
+    expect(two.lineNoiseAfterDb[1]).toBe("any");
+  });
+
+  it("keeps a measured zero a zero", async () => {
+    const metrics = await floorMetrics(SUB2);
+    const zero = { ...metrics, nGoodChannels: { ...metrics.nGoodChannels, value: 0 } };
+    expect(rowsOf(zero).nGoodChannels[0]).toBe("0");
+    expect(channelsNotAssessed(zero)).toBeNull();
+  });
+
+  it("says when the channels were not fully assessed, and only then", async () => {
+    const one = await floorMetrics(SUB1);
+    const said =
+      "The channels were not fully assessed, so the record gives no complete result for good channels.";
+    expect(channelsNotAssessed(one)).toBe(`${said} 1 of 128 signal channels could not be judged.`);
+    expect(textOf(recordMetrics(one)!)).toContain(said);
+    const two = await floorMetrics(SUB2);
+    expect(channelsNotAssessed(two)).toBeNull();
+    expect(textOf(recordMetrics(two)!)).not.toContain("not fully assessed");
+    // Either null is enough; a record with no signal channel had none to assess.
+    const but = (name: string, value: number | null) => ({
+      ...two,
+      [name]: { ...two[name], value },
+    });
+    expect(channelsNotAssessed(but("percentGoodChannels", null))).toBe(said);
+    expect(channelsNotAssessed(but("nGoodChannels", null))).toBe(said);
+    expect(
+      channelsNotAssessed({
+        ...one,
+        nSignalChannels: { ...one.nSignalChannels, value: 0 },
+      }),
+    ).toBeNull();
+  });
+
+  it("escapes the record's text and writes out characters that reorder it", async () => {
+    const metrics = await floorMetrics(SUB2);
+    const hostile = {
+      '<img src=x onerror="a">': {
+        ...metrics.nGoodChannels,
+        unit: "<b>",
+        description: "<script>alert(1)</script>\u202e",
+      },
+    };
+    const html = toHtml(recordMetrics(hostile)!);
+    expect(html).not.toMatch(/<(img|script|b)\b/);
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;\\u202e");
+    expect(html).toContain("126\u00a0&lt;b&gt;");
+  });
+
+  it("tables every recipe's metrics, and draws nothing for a record without any", async () => {
+    refusal = null;
+    const outcome = await fetchAdminRecord(ASK, { fetch: browserFetch });
+    if (outcome.kind !== "ok") throw new Error(outcome.word);
+    const rows = rowsOf(outcome.record.metrics);
+    expect(Object.keys(rows)).toEqual(Object.keys(outcome.record.metrics));
+    // A fraction has its range beside it, never the bare word.
+    expect(rows.asrBurstFraction.slice(0, 2)).toEqual(["0.294025", "0 to 1"]);
+    expect(recordMetrics({})).toBeNull();
+  });
+});
+
+/** Just enough of an element for the drill-down's own nodes, which it builds and fills. */
+class Node {
+  children: (Node | string)[] = [];
+  dataset: Record<string, string> = {};
+  attrs: Record<string, string> = {};
+  hidden = false;
+  className = "";
+  value = "";
+  constructor(readonly tag: string) {}
+  set textContent(text: string) {
+    this.children = [text];
+  }
+  get textContent(): string {
+    return this.children.map((c) => (typeof c === "string" ? c : c.textContent)).join("");
+  }
+  setAttribute(name: string, value: string) {
+    this.attrs[name] = value;
+  }
+  appendChild(child: Node | string) {
+    this.children.push(child);
+  }
+  append(...nodes: (Node | string)[]) {
+    this.children.push(...nodes);
+  }
+  replaceChildren(...nodes: (Node | string)[]) {
+    this.children = nodes;
+  }
+  addEventListener() {}
+}
+
+function drillRoot(recording: string) {
+  const parts: Record<string, Node> = {
+    "[data-qd-recording]": new Node("select"),
+    "[data-qd-status]": new Node("p"),
+    "[data-qd-views]": new Node("div"),
+    "[data-qd-computed]": new Node("div"),
+  };
+  parts["[data-qd-recording]"].value = recording;
+  const doc = {
+    createElement: (tag: string) => new Node(tag),
+    createTextNode: (text: string) => text,
+  };
+  const root = { ownerDocument: doc, dataset: {}, querySelector: (s: string) => parts[s] };
+  return {
+    root: root as unknown as HTMLElement,
+    views: parts["[data-qd-views]"],
+    status: parts["[data-qd-status]"],
+  };
+}
+
+describe("the drill-down of a floor run, mounted", () => {
+  it("shows the selected recording's table and says there are no views", async () => {
+    refusal = null;
+    const { root, views, status } = drillRoot(SUB1);
+    const client = new SensorFieldClient(inThreadWorker);
+    const drill = mountAdminDrill(
+      { root, stampId: 512, datasetId: "nm099999", recipe: "nemar-floor" },
+      { client: () => client, fetch: browserFetch },
+    );
+    await drill.ready();
+    expect(status.hidden).toBe(true);
+    expect(views.textContent).toContain("1 of 128 signal channels could not be judged.");
+    expect(views.textContent).toContain("87.7818\u00a0%");
+    const last = views.children.at(-1) as Node;
+    expect(last.dataset).toHaveProperty("qdNoViews");
+    expect(last.textContent).toBe(PIPELINE_QUALITY_LABELS.noViews);
+    // The other recording's numbers replace the first's.
+    await drill.show(SUB2);
+    expect(views.textContent).toContain("98.4375\u00a0%");
+    expect(views.textContent).not.toContain("87.7818");
+    expect(views.textContent).not.toContain("not fully assessed");
+    drill.destroy();
   });
 });

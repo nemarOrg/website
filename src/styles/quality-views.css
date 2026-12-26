@@ -198,6 +198,22 @@
   margin: 0.5rem 0;
   overflow-x: auto;
 }
+/* A record's measurements (record-metrics.ts): names, values and ranges stay whole, the
+ * description takes the rest, and a narrow page scrolls the table inside itself. */
+[data-qd-measurements] {
+  min-inline-size: 0;
+}
+.qd-metrics caption {
+  text-align: start;
+}
+.qd-metrics :is(th, td) {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+.qd-metrics td:last-child {
+  min-inline-size: 16rem;
+  white-space: normal;
+}
 .qv-downloads,
 .qv-notice {
   font-size: 0.85rem;
