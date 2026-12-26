@@ -109,6 +109,22 @@ function rowOf(name: string, metric: Metrics[string]): string[] {
   ];
 }
 
+/** A text table whose rows are headed by their first cell. Here and not in `textTable`, which every
+ *  quality panel loads within its first screen's byte budget (website ADR 0035 decision 1). */
+function withRowHeaders(table: Element): Element {
+  const headed = (row: Element): Element => {
+    const [first, ...cells] = row.children as Element[];
+    return h("tr", row.attrs, h("th", { scope: "row" }, ...first.children), ...cells);
+  };
+  return h(
+    "table",
+    table.attrs,
+    ...(table.children as Element[]).map((part) =>
+      part.tag === "tbody" ? h("tbody", {}, ...(part.children as Element[]).map(headed)) : part,
+    ),
+  );
+}
+
 /** The record's measurements, or null when it holds none. */
 export function recordMetrics(metrics: Metrics): Element | null {
   const entries = Object.entries(metrics);
@@ -128,11 +144,12 @@ export function recordMetrics(metrics: Metrics): Element | null {
         "aria-label": L.metricsRegion,
         tabindex: 0,
       },
-      textTable(
-        L.metricsCaption,
-        [L.metricName, L.metricValue, L.metricRange, L.metricDescription],
-        entries.map(([name, metric]) => rowOf(name, metric)),
-        { rowHeaders: true },
+      withRowHeaders(
+        textTable(
+          L.metricsCaption,
+          [L.metricName, L.metricValue, L.metricRange, L.metricDescription],
+          entries.map(([name, metric]) => rowOf(name, metric)),
+        ),
       ),
     ),
   );
