@@ -14,7 +14,8 @@ export const RUN_QUALITY_SENTENCES: Readonly<Record<string, string>> = {
   failed: "The derivative's copy could not be trusted, so its files are not served.",
   expired: "The derivative has expired, so its files are deleted or about to be.",
   copying: "The derivative's files are being copied; look again shortly.",
-  canary: "A canary: stored, and seen by administrators only.",
+  canary:
+    "A canary: seen by administrators only while it is in the private store; in the public derivative store it is a beta result that anyone can open.",
   current: "Stored, and the derivative public pages read while the dataset is public.",
   superseded: "Stored, and replaced by a later catalog derivative.",
   not_current:

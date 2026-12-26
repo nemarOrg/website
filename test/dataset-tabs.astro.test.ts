@@ -108,4 +108,20 @@ describe("DatasetTabs, rendered", () => {
     expect(all.filter((t) => t.name === "figure").length).toBe(summary.recipes[0].metrics.length);
     expect(html).toContain("Recordings");
   });
+
+  it("says the pipelines' results are beta wherever it shows them, once", async () => {
+    const notes = (html: string) => html.match(/data-beta-results/g)?.length ?? 0;
+    expect(notes(await render(SUMMARIES.none))).toBe(0);
+    expect(notes(await render(SUMMARIES.shown))).toBe(1);
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(DatasetTabs, {
+      props: {
+        datasetId: "nm099202",
+        version: "v1.0.0",
+        recordingQuality: { recipe: "nemar-floor", dataBase: "https://data.nemar.org" },
+      },
+    });
+    expect(notes(html)).toBe(1);
+    expect(html).toContain('href="/support"');
+  });
 });

@@ -1,0 +1,27 @@
+---
+/**
+ * What a public page says of NEMAR's pipeline results (owner's decision, 2026-12-26): they are
+ * called "beta", never "unreviewed"; they are checked automatically and spot-checked, not looked
+ * at one by one; and a reader who sees something wrong sends a support ticket. The one copy of
+ * these words: the about page and the dataset page both render this component.
+ */
+---
+
+<p class="beta-note" data-beta-results>
+  NEMAR's pipeline results are in beta. They are checked automatically and spot-checked,
+  so not every recording has been looked at by a person. If something looks wrong,
+  please <a href="/support">send a support ticket</a>.
+</p>
+
+<style>
+  .beta-note {
+    margin: 0;
+    max-inline-size: 72ch;
+    color: var(--color-fg-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-relaxed);
+  }
+  .beta-note a {
+    color: var(--color-link);
+  }
+</style>
