@@ -39,18 +39,22 @@ export function safeUrl(url: string | null | undefined): string | null {
   }
 }
 
-/** A table of text: one header row and rows of cells, every cell a stored text. */
+/** A table of text: one header row and rows of cells, every cell a stored text. With `rowHeaders`,
+ *  each row's first cell is its header. */
 export function textTable(
   caption: string,
   header: readonly string[],
   rows: readonly (readonly string[])[],
+  options: { readonly rowHeaders?: boolean } = {},
 ): Element {
+  const cell = (text: string, column: number): Element =>
+    options.rowHeaders && column === 0 ? h("th", { scope: "row" }, text) : h("td", {}, text);
   return h(
     "table",
     { class: "qv-table" },
     h("caption", {}, caption),
     h("thead", {}, h("tr", {}, ...header.map((name) => h("th", { scope: "col" }, name)))),
-    h("tbody", {}, ...rows.map((row) => h("tr", {}, ...row.map((cell) => h("td", {}, cell))))),
+    h("tbody", {}, ...rows.map((row) => h("tr", {}, ...row.map(cell)))),
   );
 }
 
