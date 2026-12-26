@@ -15,7 +15,7 @@ export const RUN_QUALITY_SENTENCES: Readonly<Record<string, string>> = {
   expired: "The derivative has expired, so its files are deleted or about to be.",
   copying: "The derivative's files are being copied; look again shortly.",
   canary:
-    "A canary: seen by administrators only while it is in the private store; in the public derivative store it is a beta result that anyone can open.",
+    "A canary: seen by administrators only while it is in the private store; in the public derivative store it is a beta result, open to anyone while the dataset is public and its license allows derivatives.",
   current: "Stored, and the derivative public pages read while the dataset is public.",
   superseded: "Stored, and replaced by a later catalog derivative.",
   not_current:
@@ -82,7 +82,7 @@ export const PIPELINE_QUALITY_LABELS = {
   nextPage: "Next recordings",
   firstPage: "First recordings",
   storedOnly:
-    "Only views drawn from stored data are drawn here: the spectrum, the component maps and the class histogram.",
+    "The recording's measurements, and the plots drawn from stored data: the spectrum, the component maps and the class histogram.",
   computedHeading: "Computed views",
   computedLead: "Drawn from the dataset's signal, not stored data:",
   computedNote: "drawn on the dataset page once promoted",
