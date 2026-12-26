@@ -14,7 +14,8 @@ export const RUN_QUALITY_SENTENCES: Readonly<Record<string, string>> = {
   failed: "The derivative's copy could not be trusted, so its files are not served.",
   expired: "The derivative has expired, so its files are deleted or about to be.",
   copying: "The derivative's files are being copied; look again shortly.",
-  canary: "A canary: stored, and seen by administrators only.",
+  canary:
+    "A canary: seen by administrators only while it is in the private store; in the public derivative store it is a beta result, open to anyone while the dataset is public and its license allows derivatives.",
   current: "Stored, and the derivative public pages read while the dataset is public.",
   superseded: "Stored, and replaced by a later catalog derivative.",
   not_current:
@@ -81,11 +82,26 @@ export const PIPELINE_QUALITY_LABELS = {
   nextPage: "Next recordings",
   firstPage: "First recordings",
   storedOnly:
-    "Only views drawn from stored data are drawn here: the spectrum, the component maps and the class histogram.",
+    "The recording's measurements, and the plots drawn from stored data: the spectrum, the component maps and the class histogram.",
   computedHeading: "Computed views",
   computedLead: "Drawn from the dataset's signal, not stored data:",
   computedNote: "drawn on the dataset page once promoted",
   noComputed: "This recording declares no computed view.",
+  noViews: "The recipe declares no views for this recording, so there is no plot to draw.",
+  metricsHeading: "Measurements",
+  metricsCaption: "What the recipe measured in this recording, as recorded",
+  metricName: "Measurement",
+  metricValue: "Value",
+  metricRange: "Possible range",
+  metricDescription: "What it is",
+  notMeasured: "not measured",
+  noRange: "any",
+  recordedAs: "Recorded as",
+  metricsRegion: "Table of the recording's measurements",
+  badChannelsNotRun:
+    "The channels were not fully assessed: the bad-channel check did not run, so the record gives no result for good channels.",
+  goodChannelsUnknown:
+    "The channels were not fully assessed: the record gives no complete result for good channels.",
   loading: "Loading the recording's quality views…",
   needsScript: "The quality views are drawn in the browser and need JavaScript.",
   noRecording: "There is no recording to draw.",

@@ -1,6 +1,7 @@
 ---
 import ExternalLink from "../components/ExternalLink.astro";
 import ThemeAwareFigure from "../components/ThemeAwareFigure.astro";
+import BetaResultsNote from "../components/quality/BetaResultsNote.astro";
 import Base from "../layouts/Base.astro";
 import { resolveDataBase } from "../lib/data-base";
 import { derivativeStoreBase } from "../lib/derivative-store";
@@ -236,10 +237,10 @@ const derivativeStoreHost = derivativeStore
           It is not every derivative NEMAR's pipelines compute: products kept elsewhere are not listed here.
           Anyone may browse and download them, without an account. Every folder states the source
           dataset's license and attribution, which apply to the derivative too, so cite the dataset
-          when you reuse one. A folder labeled as an unreviewed canary comes from a trial
-          run that no one has reviewed yet. Datasets whose license forbids derivative works, or
+          when you reuse one. Datasets whose license forbids derivative works, or
           whose license is unknown, have no public derivatives.
         </p>
+        <div class="beta-results"><BetaResultsNote /></div>
         <p class="section-link"><a href="https://docs.nemar.org/ecosystem/">Read the ecosystem overview in the docs →</a></p>
       </div>
     </section>
@@ -895,6 +896,10 @@ const derivativeStoreHost = derivativeStore
     line-height: var(--lh-relaxed);
     margin-block: var(--space-5) 0;
     max-inline-size: 72ch;
+  }
+
+  .beta-results {
+    margin-block: var(--space-4) 0;
   }
 
   .derivative-store code {

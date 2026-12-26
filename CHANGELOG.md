@@ -13,6 +13,17 @@ The release pull request from `staging` to `main` moves those entries under the 
 
 ## [Unreleased]
 
+### Added
+
+- **The measurements of a run's recordings on the admin quality page**.
+  The page shows the selected recording's metrics as a table for every recipe whose record holds any, with each stored value, its unit, its possible range and the record's description; a null value reads "not measured".
+  A sentence says when the channels were not fully assessed, and for `nemar-floor` whether its bad-channel check ran and how many channels were rejected as flat; a recipe that declares no views, such as `nemar-floor`, says so instead of leaving the page empty.
+
+### Changed
+
+- **Public pipeline results are called beta**.
+  The About page, the Support page and the dataset page's quality panels, once they show a result, say that the results are checked automatically and spot-checked, that not every recording has been looked at by a person, and that a reader who sees something wrong should send a support ticket.
+
 ## [0.2.52] - 2026-12-18
 
 ### Added

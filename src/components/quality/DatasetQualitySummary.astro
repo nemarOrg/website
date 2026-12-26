@@ -15,6 +15,7 @@
 import "../../styles/quality-views.css";
 import { type QualitySummary, summaryTree } from "../../lib/quality-views/dataset-summary";
 import { toHtml } from "../../lib/quality-views/tree";
+import BetaResultsNote from "./BetaResultsNote.astro";
 
 interface Props {
   summary: QualitySummary;
@@ -27,6 +28,7 @@ const tree = summaryTree(summary, idPrefix);
 ---
 
 {tree && <div class="qs-host" set:html={toHtml(tree)} />}
+{summary.kind === "shown" && <BetaResultsNote />}
 
 <style>
   .qs-host {

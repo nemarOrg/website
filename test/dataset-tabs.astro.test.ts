@@ -108,4 +108,16 @@ describe("DatasetTabs, rendered", () => {
     expect(all.filter((t) => t.name === "figure").length).toBe(summary.recipes[0].metrics.length);
     expect(html).toContain("Recordings");
   });
+
+  it("says the pipelines' results are beta inside the panel of a shown summary only", async () => {
+    const note = "data-beta-results";
+    expect(await render(SUMMARIES.none)).not.toContain(note);
+    expect(await render(SUMMARIES.refused)).not.toContain(note);
+    const html = await render(SUMMARIES.shown);
+    expect(html.split(note).length - 1).toBe(1);
+    const at = html.indexOf('id="dt-nm099202-panel-qa"');
+    expect(at).toBeGreaterThan(html.indexOf('id="dt-nm099202-panel-demo"'));
+    expect(html.indexOf(note)).toBeGreaterThan(at);
+    expect(html).toContain('href="/support"');
+  });
 });

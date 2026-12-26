@@ -1,0 +1,24 @@
+---
+/**
+ * The beta note (`lib/beta-results.ts`): what a public page says of NEMAR's pipeline results, and
+ * where to report one that looks wrong. Every email to the support address opens a ticket.
+ */
+import { BETA_RESULTS, RESULT_LOOKS_WRONG } from "../../lib/beta-results";
+---
+
+<p class="beta-note" data-beta-results>
+  {BETA_RESULTS} If {RESULT_LOOKS_WRONG}, please <a href="/support">send a support ticket</a>.
+</p>
+
+<style>
+  .beta-note {
+    margin: 0;
+    max-inline-size: 72ch;
+    color: var(--color-fg-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-relaxed);
+  }
+  .beta-note a {
+    color: var(--color-link);
+  }
+</style>

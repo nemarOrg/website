@@ -15,7 +15,9 @@
  * and each file's size and SHA-256 before it is parsed (`buildModel`). The admin mount sends no
  * `ETag` (nothing of it may be cached), so a record is read without one, and checked against one
  * when it comes with one. The views the record says were not written (`views_skipped`) are said
- * in their group, in the public panel's words. Each view is drawn by the panel's own steps
+ * in their group, in the public panel's words. The record's measurements come first, as a table
+ * (`record-metrics.ts`), and a recipe that declares no views (`nemar-floor`) is said to declare none,
+ * in one sentence. Each view is drawn by the panel's own steps
  * (`draw-view.ts`), so the admin and the public renders of a view are the same.
  */
 
@@ -26,7 +28,9 @@ import type { FileSource, ViewDecl } from "./model";
 import { TABS, type TabId, tabOf } from "./panel-model";
 import { readLimited } from "./preloaded";
 import { type QualityRecord, readRecordAnswer } from "./record";
+import { recordMetrics } from "./record-metrics";
 import { QUALITY_RECORD_MAX_BYTES } from "./route-contract";
+import { toDom } from "./tree";
 import { type SensorFieldClient, sharedSensorFieldClient } from "./worker-client";
 
 /** A word's sentence: the admin mount's and the proxy's, else the panel's. */
@@ -252,6 +256,15 @@ export function mountAdminDrill(config: DrillConfig, deps: DrillDeps = {}): Dril
     const all = record.views as unknown as ViewDecl[];
     const stored = all.filter((v) => !Object.hasOwn(v, "inputs"));
     listComputed(all.filter((v) => Object.hasOwn(v, "inputs")));
+    const measured = recordMetrics(record.metrics);
+    if (measured) views.append(toDom(measured, doc));
+    if (all.length === 0 && record.skipped.length === 0) {
+      const p = doc.createElement("p");
+      p.className = "qv-note";
+      p.dataset.qdNoViews = "";
+      p.textContent = PIPELINE_QUALITY_LABELS.noViews;
+      views.append(p);
+    }
     const files = adminFiles(stampId, record, { signal, fetch: deps.fetch });
     const work: Promise<void>[] = [];
     for (const { tab, views: mine, skipped: notWritten } of drillGroups(stored, record.skipped)) {

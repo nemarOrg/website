@@ -1,6 +1,7 @@
 ---
 import ExternalLink from "../components/ExternalLink.astro";
 import Base from "../layouts/Base.astro";
+import { BETA_RESULTS, RESULT_LOOKS_WRONG } from "../lib/beta-results";
 ---
 
 <Base
@@ -102,6 +103,20 @@ import Base from "../layouts/Base.astro";
               </p>
             </div>
             <p class="route-action"><ExternalLink href="https://github.com/nemarOrg/docs">Open the docs repository →</ExternalLink></p>
+          </article>
+
+          <article class="route-item" data-support-pipeline-result>
+            <p class="route-number">05</p>
+            <div class="route-content">
+              <p class="route-scope">Pipeline results</p>
+              <h3>When {RESULT_LOOKS_WRONG}</h3>
+              <p>
+                {BETA_RESULTS} Email <a href="mailto:support@nemar.org">support@nemar.org</a>
+                with the dataset ID, the recording and what looks wrong; every email opens a
+                support ticket.
+              </p>
+            </div>
+            <p class="route-action"><a href="mailto:support@nemar.org">Send a support ticket →</a></p>
           </article>
         </div>
       </div>

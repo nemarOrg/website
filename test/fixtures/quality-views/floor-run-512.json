@@ -1,0 +1,233 @@
+{
+  "provenance": "The metric values are those of run 512's records for sub-1 and sub-2, as reported on 2026-12-26; a metric whose value was not reported is left out. Units, descriptions and bounds are nemar-process's (recipes/nemar_process/nemar_floor/outputs.py, RECIPE_METRICS). The dataset id, version, file names, digests and dates are placeholders: the records were not captured whole.",
+  "stamp_id": 512,
+  "records": {
+    "sub-1/eeg/sub-1_task-rest_eeg.set": {
+      "format": "nemar.quality-record.v1",
+      "dataset_id": "nm099999",
+      "recipe": "nemar-floor",
+      "recording": "sub-1/eeg/sub-1_task-rest_eeg.set",
+      "derivative": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000005",
+        "version": "v1.0.0",
+        "recipe_version": "1.0.0-b5",
+        "retention": "canary",
+        "stored_at": "2026-12-26 00:00:00"
+      },
+      "dataQuality": {
+        "level": "record",
+        "recipes": {
+          "nemar-floor": {
+            "recipe_version": "1.0.0-b5",
+            "input_kind": "bids",
+            "profile": "archive",
+            "record_sha256": "0000000000000000000000000000000000000000000000000000000000000006",
+            "metrics": {
+              "nSignalChannels": {
+                "value": 128,
+                "unit": "count",
+                "description": "Channels typed EEG, the ones the floor assesses.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                },
+                "bounds": {
+                  "min": 0,
+                  "max": null
+                }
+              },
+              "nGoodChannels": {
+                "value": null,
+                "unit": "count",
+                "description": "EEG channels the floor judged good.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                },
+                "bounds": {
+                  "min": 0,
+                  "max": null
+                }
+              },
+              "nNotAssessedChannels": {
+                "value": 1,
+                "unit": "count",
+                "description": "EEG channels no criterion could judge.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                },
+                "bounds": {
+                  "min": 0,
+                  "max": null
+                }
+              },
+              "percentGoodChannels": {
+                "value": null,
+                "unit": "%",
+                "description": "Share of the EEG channels the floor judged good.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                },
+                "bounds": {
+                  "min": 0,
+                  "max": 100
+                }
+              },
+              "percentGoodSamples": {
+                "value": 87.7818,
+                "unit": "%",
+                "description": "Share of the samples outside the bad segments the floor found.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                },
+                "bounds": {
+                  "min": 0,
+                  "max": 100
+                }
+              },
+              "lineNoiseBeforeDb": {
+                "value": 3.909,
+                "unit": "dB",
+                "description": "Line-noise excess at the dataset's mains frequency, before the line-noise step.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                }
+              },
+              "lineNoiseAfterDb": {
+                "value": 3.909,
+                "unit": "dB",
+                "description": "Line-noise excess at the dataset's mains frequency, after the line-noise step.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                }
+              },
+              "lineNoiseResidualDb": {
+                "value": null,
+                "unit": "dB",
+                "description": "The peak at the dataset's mains frequency over the spectrum 1 to 3 Hz to either side, after the line-noise step. Null unless the step kept a round.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                }
+              }
+            },
+            "views": []
+          }
+        }
+      },
+      "view_digests": {}
+    },
+    "sub-2/eeg/sub-2_task-rest_eeg.set": {
+      "format": "nemar.quality-record.v1",
+      "dataset_id": "nm099999",
+      "recipe": "nemar-floor",
+      "recording": "sub-2/eeg/sub-2_task-rest_eeg.set",
+      "derivative": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000005",
+        "version": "v1.0.0",
+        "recipe_version": "1.0.0-b5",
+        "retention": "canary",
+        "stored_at": "2026-12-26 00:00:00"
+      },
+      "dataQuality": {
+        "level": "record",
+        "recipes": {
+          "nemar-floor": {
+            "recipe_version": "1.0.0-b5",
+            "input_kind": "bids",
+            "profile": "archive",
+            "record_sha256": "0000000000000000000000000000000000000000000000000000000000000006",
+            "metrics": {
+              "nSignalChannels": {
+                "value": 128,
+                "unit": "count",
+                "description": "Channels typed EEG, the ones the floor assesses.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                },
+                "bounds": {
+                  "min": 0,
+                  "max": null
+                }
+              },
+              "nGoodChannels": {
+                "value": 126,
+                "unit": "count",
+                "description": "EEG channels the floor judged good.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                },
+                "bounds": {
+                  "min": 0,
+                  "max": null
+                }
+              },
+              "percentGoodChannels": {
+                "value": 98.4375,
+                "unit": "%",
+                "description": "Share of the EEG channels the floor judged good.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                },
+                "bounds": {
+                  "min": 0,
+                  "max": 100
+                }
+              },
+              "percentGoodSamples": {
+                "value": 81.9808,
+                "unit": "%",
+                "description": "Share of the samples outside the bad segments the floor found.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                },
+                "bounds": {
+                  "min": 0,
+                  "max": 100
+                }
+              },
+              "lineNoiseBeforeDb": {
+                "value": 14.766,
+                "unit": "dB",
+                "description": "Line-noise excess at the dataset's mains frequency, before the line-noise step.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                }
+              },
+              "lineNoiseAfterDb": {
+                "value": -0.136,
+                "unit": "dB",
+                "description": "Line-noise excess at the dataset's mains frequency, after the line-noise step.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                }
+              },
+              "lineNoiseResidualDb": {
+                "value": 0.931,
+                "unit": "dB",
+                "description": "The peak at the dataset's mains frequency over the spectrum 1 to 3 Hz to either side, after the line-noise step. Null unless the step kept a round.",
+                "recipe": {
+                  "name": "nemar-floor",
+                  "version": "1.0.0-b5"
+                }
+              }
+            },
+            "views": []
+          }
+        }
+      },
+      "view_digests": {}
+    }
+  }
+}

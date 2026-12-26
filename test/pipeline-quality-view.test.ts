@@ -137,6 +137,18 @@ describe("dates, states and deferral", () => {
     expect(view.notPublic).toBe(true);
   });
 
+  it("a canary is the administrators' only in the private store, and beta in the public one", () => {
+    const { sentence } = runQualityView(canary.quality);
+    expect(sentence).toContain("administrators only while it is in the private store");
+    expect(sentence).toContain(
+      "in the public derivative store it is a beta result, open to anyone while the dataset is public and its license allows derivatives",
+    );
+  });
+
+  it("the drill-down's lede names the measurements as well as the plots", () => {
+    expect(PIPELINE_QUALITY_LABELS.storedOnly).toMatch(/measurements, and the plots/);
+  });
+
   it("a canary in date says when it will expire", () => {
     const view = runQualityView(canary.quality);
     expect(view.facts.some(([k]) => k === PIPELINE_QUALITY_LABELS.fieldExpires)).toBe(true);
