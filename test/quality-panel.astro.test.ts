@@ -12,7 +12,12 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, it } from "vitest";
 import DatasetTabs from "../src/components/DatasetTabs.astro";
+import PANEL from "../src/components/quality/QualityPanel.astro?raw";
+import type { TableModel } from "../src/lib/quality-views/model";
 import { HASH_PREFIX, TABS } from "../src/lib/quality-views/panel-model";
+import { renderRefusal } from "../src/lib/quality-views/render/index";
+import { renderTable } from "../src/lib/quality-views/render/table";
+import { walk } from "../src/lib/quality-views/tree";
 
 const container = await AstroContainer.create();
 const render = (props: Record<string, unknown>) =>
@@ -49,6 +54,26 @@ describe("the Recording quality tab", () => {
     // (lib/dataset-tabs.ts), whichever script runs first.
     const rq = /<button[^>]*data-quality-tab[^>]*>/.exec(html)?.[0] ?? "";
     expect(rq).toContain(`data-hash-prefix="${HASH_PREFIX}"`);
+  });
+
+  it("holds the beta note, hidden until a view shows a drawing or a table", async () => {
+    const html = await render({
+      recordingQuality: { recipe: "nemar-ica", dataBase: "https://data.example.invalid" },
+    });
+    expect(html).toMatch(/<div class="qp__beta"[^>]*>\s*<p[^>]*data-beta-results/);
+    const css = PANEL.replace(/\s+/g, " ");
+    expect(css).toContain(".qp__beta { display: none; }");
+    expect(css).toContain(
+      ".qp:has(.qp-view :is(.qv-drawing, .qv-table)) .qp__beta { display: block; }",
+    );
+    // A refused view, as the panel draws it, holds neither; a table view does.
+    const ctx = { id: "x", caption: "c", kind: "nemar.table", kindVersion: 1 };
+    const refused = [...walk(renderRefusal("view_digest_mismatch", [], ctx))];
+    const shown = /\bqv-(drawing|table)\b/;
+    expect(refused.some((e) => shown.test(e.attrs.class ?? ""))).toBe(false);
+    const table = { type: "table", columns: [{ name: "a", unit: null }], rows: [["1"]] };
+    const drawn = [...walk(renderTable(table as unknown as TableModel, [], ctx))];
+    expect(drawn.some((e) => shown.test(e.attrs.class ?? ""))).toBe(true);
   });
 
   it("is absent without a version, which the panel needs", async () => {

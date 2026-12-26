@@ -22,7 +22,7 @@ The release pull request from `staging` to `main` moves those entries under the 
 ### Changed
 
 - **Public pipeline results are called beta**.
-  The About page and the dataset page's quality tabs say that the results are checked automatically and spot-checked, that not every recording has been looked at by a person, and that a reader who sees something wrong should send a support ticket.
+  The About page, the Support page and the dataset page's quality panels, once they show a result, say that the results are checked automatically and spot-checked, that not every recording has been looked at by a person, and that a reader who sees something wrong should send a support ticket.
 
 ## [0.2.52] - 2026-12-18
 

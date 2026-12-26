@@ -1,6 +1,5 @@
 ---
 import type { QualitySummary } from "../lib/quality-views/dataset-summary";
-import BetaResultsNote from "./quality/BetaResultsNote.astro";
 import DatasetQualitySummary from "./quality/DatasetQualitySummary.astro";
 
 /**
@@ -92,10 +91,6 @@ const idp = `dt-${datasetId}`;
     <div class="dtabs__panel" role="tabpanel" id={`${idp}-panel-rq`} aria-labelledby={`${idp}-tab-rq`} hidden>
       <QualityPanel datasetId={datasetId} version={version} recipe={recordingQuality.recipe} dataBase={recordingQuality.dataBase} store={recordingQuality.store ?? null} />
     </div>
-  )}
-
-  {(showQuality || (recordingQuality && version)) && (
-    <div class="dtabs__beta"><BetaResultsNote /></div>
   )}
 
   {derivativeFiles && (
@@ -258,10 +253,6 @@ const idp = `dt-${datasetId}`;
   }
   .dtabs__panel {
     padding: var(--space-5);
-  }
-  .dtabs__beta {
-    padding: var(--space-3) var(--space-5);
-    border-block-start: 1px solid var(--color-border);
   }
   .dtabs__files {
     display: flex;

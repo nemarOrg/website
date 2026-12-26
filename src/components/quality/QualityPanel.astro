@@ -16,6 +16,7 @@
 import "../../styles/quality-views.css";
 import { DERIVATIVE_FILES_LABEL } from "../../lib/derivative-store";
 import { TABS } from "../../lib/quality-views/panel-model";
+import BetaResultsNote from "./BetaResultsNote.astro";
 
 interface Props {
   datasetId: string;
@@ -86,6 +87,7 @@ const idp = `qp-${datasetId}`;
   ))}
   <p class="qp__status" data-qp-status role="status">Loading the recording's quality views…</p>
   <noscript><p class="qp__status">The quality views are drawn in the browser and need JavaScript.</p></noscript>
+  <div class="qp__beta"><BetaResultsNote /></div>
 </section>
 
 <script>
@@ -174,6 +176,14 @@ const idp = `qp-${datasetId}`;
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+  /* The beta note is about a result shown: hidden until a view is drawn or tabled. A refused view
+     holds neither a drawing nor a table. */
+  .qp__beta {
+    display: none;
+  }
+  .qp:has(.qp-view :is(.qv-drawing, .qv-table)) .qp__beta {
+    display: block;
   }
   .qp__bar {
     display: flex;

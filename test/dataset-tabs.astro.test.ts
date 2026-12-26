@@ -109,19 +109,15 @@ describe("DatasetTabs, rendered", () => {
     expect(html).toContain("Recordings");
   });
 
-  it("says the pipelines' results are beta wherever it shows them, once", async () => {
-    const notes = (html: string) => html.match(/data-beta-results/g)?.length ?? 0;
-    expect(notes(await render(SUMMARIES.none))).toBe(0);
-    expect(notes(await render(SUMMARIES.shown))).toBe(1);
-    const container = await AstroContainer.create();
-    const html = await container.renderToString(DatasetTabs, {
-      props: {
-        datasetId: "nm099202",
-        version: "v1.0.0",
-        recordingQuality: { recipe: "nemar-floor", dataBase: "https://data.nemar.org" },
-      },
-    });
-    expect(notes(html)).toBe(1);
+  it("says the pipelines' results are beta inside the panel of a shown summary only", async () => {
+    const note = "data-beta-results";
+    expect(await render(SUMMARIES.none)).not.toContain(note);
+    expect(await render(SUMMARIES.refused)).not.toContain(note);
+    const html = await render(SUMMARIES.shown);
+    expect(html.split(note).length - 1).toBe(1);
+    const at = html.indexOf('id="dt-nm099202-panel-qa"');
+    expect(at).toBeGreaterThan(html.indexOf('id="dt-nm099202-panel-demo"'));
+    expect(html.indexOf(note)).toBeGreaterThan(at);
     expect(html).toContain('href="/support"');
   });
 });
