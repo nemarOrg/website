@@ -23,6 +23,7 @@ import { proxyAdminQuality } from "../src/lib/quality-views/admin-proxy";
 import { PANEL_SENTENCES } from "../src/lib/quality-views/panel-words";
 import type { QualityRecord } from "../src/lib/quality-views/record";
 import { channelsNotAssessed, recordMetrics } from "../src/lib/quality-views/record-metrics";
+import { textTable } from "../src/lib/quality-views/render/figure";
 import { textOf, toHtml, walk } from "../src/lib/quality-views/tree";
 import { inThreadWorker } from "../src/lib/quality-views/worker";
 import { SensorFieldClient } from "../src/lib/quality-views/worker-client";
@@ -224,7 +225,7 @@ async function floorMetrics(recording: string): Promise<QualityRecord["metrics"]
   return outcome.record.metrics;
 }
 
-/** The table's rows by metric name: value, range, description. */
+/** The table's rows by the first cell, a display name: value, range, description. */
 function rowsOf(metrics: QualityRecord["metrics"]): Record<string, string[]> {
   const body = [...walk(recordMetrics(metrics)!)].find((e) => e.tag === "tbody")!;
   return Object.fromEntries(
@@ -240,62 +241,137 @@ describe("a record's measurements", () => {
   it("prints each stored value with its unit, and a null as not measured", async () => {
     const one = rowsOf(await floorMetrics(SUB1));
     expect(Object.fromEntries(Object.entries(one).map(([k, v]) => [k, v[0]]))).toEqual({
-      nSignalChannels: "128",
-      nGoodChannels: "not measured",
-      nNotAssessedChannels: "1",
-      percentGoodChannels: "not measured",
-      percentGoodSamples: "87.7818\u00a0%",
-      lineNoiseBeforeDb: "3.909\u00a0dB",
-      lineNoiseAfterDb: "3.909\u00a0dB",
-      lineNoiseResidualDb: "not measured",
+      "Signal channels": "128",
+      "Number of good channels": "not measured",
+      "Channels not judged": "1",
+      "Good channels": "not measured",
+      "Clean data": "87.7818\u00a0%",
+      "Line noise before removal": "3.909\u00a0dB",
+      "Line noise after removal": "3.909\u00a0dB",
+      "Line-noise peak left after removal": "not measured",
     });
     const two = rowsOf(await floorMetrics(SUB2));
     expect(Object.fromEntries(Object.entries(two).map(([k, v]) => [k, v[0]]))).toEqual({
-      nSignalChannels: "128",
-      nGoodChannels: "126",
-      percentGoodChannels: "98.4375\u00a0%",
-      percentGoodSamples: "81.9808\u00a0%",
-      lineNoiseBeforeDb: "14.766\u00a0dB",
-      lineNoiseAfterDb: "-0.136\u00a0dB",
-      lineNoiseResidualDb: "0.931\u00a0dB",
+      "Signal channels": "128",
+      "Number of good channels": "126",
+      "Good channels": "98.4375\u00a0%",
+      "Clean data": "81.9808\u00a0%",
+      "Line noise before removal": "14.766\u00a0dB",
+      "Line noise after removal": "-0.136\u00a0dB",
+      "Line-noise peak left after removal": "0.931\u00a0dB",
     });
-    expect(two.nGoodChannels.slice(1)).toEqual([
+    expect(two["Number of good channels"].slice(1)).toEqual([
       "0 or more",
-      "EEG channels the floor judged good.",
+      "EEG channels the floor judged good. Recorded as nGoodChannels.",
     ]);
-    expect(two.percentGoodChannels[1]).toBe("0 to 100");
-    expect(two.lineNoiseAfterDb[1]).toBe("any");
+    expect(two["Good channels"][1]).toBe("0 to 100");
+    expect(two["Line noise after removal"][1]).toBe("any");
   });
 
   it("keeps a measured zero a zero", async () => {
     const metrics = await floorMetrics(SUB2);
     const zero = { ...metrics, nGoodChannels: { ...metrics.nGoodChannels, value: 0 } };
-    expect(rowsOf(zero).nGoodChannels[0]).toBe("0");
+    expect(rowsOf(zero)["Number of good channels"][0]).toBe("0");
     expect(channelsNotAssessed(zero)).toBeNull();
   });
 
-  it("says when the channels were not fully assessed, and only then", async () => {
+  /** `metrics` with some values replaced. */
+  const withValues = (
+    metrics: QualityRecord["metrics"],
+    values: Record<string, number | null>,
+  ): QualityRecord["metrics"] => ({
+    ...metrics,
+    ...Object.fromEntries(
+      Object.entries(values).map(([n, value]) => [n, { ...metrics[n], value }]),
+    ),
+  });
+  const NOT_RUN =
+    "The channels were not fully assessed: the bad-channel check did not run, so the record gives no result for good channels.";
+  const UNKNOWN =
+    "The channels were not fully assessed: the record gives no complete result for good channels.";
+
+  it("says the floor's bad-channel check did not run, and what became of the channels", async () => {
     const one = await floorMetrics(SUB1);
-    const said =
-      "The channels were not fully assessed, so the record gives no complete result for good channels.";
-    expect(channelsNotAssessed(one)).toBe(`${said} 1 of 128 signal channels could not be judged.`);
+    const said = `${NOT_RUN} 127 of 128 signal channels were rejected as flat; the remaining 1 was not judged.`;
+    expect(channelsNotAssessed(one)).toBe(said);
     expect(textOf(recordMetrics(one)!)).toContain(said);
+    const counts = (signal: number | null, left: number | null) =>
+      channelsNotAssessed(withValues(one, { nSignalChannels: signal, nNotAssessedChannels: left }));
+    // No flat channel: a short recording or few channels, so flat ones are not mentioned.
+    expect(counts(4, 4)).toBe(`${NOT_RUN} None of the 4 signal channels was judged good or bad.`);
+    expect(counts(4, 3)).toBe(
+      `${NOT_RUN} 1 of 4 signal channels was rejected as flat; the remaining 3 were not judged.`,
+    );
+    expect(counts(4, 0)).toBe(`${NOT_RUN} 4 of 4 signal channels were rejected as flat.`);
+    // Counts that do not say: no arithmetic.
+    for (const [signal, left] of [
+      [4, 5],
+      [4.5, 1],
+      [4, 1.5],
+      [4, -1],
+      [null, 1],
+      [4, null],
+    ]) {
+      expect(counts(signal, left), `${signal} ${left}`).toBe(NOT_RUN);
+    }
+    expect(counts(0, 0)).toBeNull();
+  });
+
+  it("does that arithmetic on nemar-floor's own metrics only", async () => {
+    const one = await floorMetrics(SUB1);
+    const by = (names: string[]) => ({
+      ...one,
+      ...Object.fromEntries(
+        names.map((n) => [n, { ...one[n], recipe: { name: "nemar-ica", version: "1" } }]),
+      ),
+    });
+    expect(channelsNotAssessed(by(["nGoodChannels"]))).toBe(UNKNOWN);
+    expect(channelsNotAssessed(by(["nSignalChannels"]))).toBe(NOT_RUN);
+    expect(channelsNotAssessed(by(["nNotAssessedChannels"]))).toBe(NOT_RUN);
+  });
+
+  it("says when some channels were not judged though the others were counted", async () => {
+    const one = await floorMetrics(SUB1);
+    const some = withValues(one, {
+      nGoodChannels: 125,
+      nNotAssessedChannels: 3,
+      percentGoodChannels: 97.6563,
+    });
+    expect(channelsNotAssessed(some)).toBe(
+      "The channels were not fully assessed: 3 of 128 signal channels were not judged, and they count against the share of good channels.",
+    );
+    expect(channelsNotAssessed(withValues(some, { nNotAssessedChannels: 1 }))).toContain(
+      "1 of 128 signal channels was not judged, and it counts against",
+    );
+    expect(channelsNotAssessed(withValues(some, { nNotAssessedChannels: 0 }))).toBeNull();
     const two = await floorMetrics(SUB2);
     expect(channelsNotAssessed(two)).toBeNull();
     expect(textOf(recordMetrics(two)!)).not.toContain("not fully assessed");
-    // Either null is enough; a record with no signal channel had none to assess.
-    const but = (name: string, value: number | null) => ({
-      ...two,
-      [name]: { ...two[name], value },
-    });
-    expect(channelsNotAssessed(but("percentGoodChannels", null))).toBe(said);
-    expect(channelsNotAssessed(but("nGoodChannels", null))).toBe(said);
-    expect(
-      channelsNotAssessed({
-        ...one,
-        nSignalChannels: { ...one.nSignalChannels, value: 0 },
-      }),
-    ).toBeNull();
+    expect(channelsNotAssessed(withValues(two, { percentGoodChannels: null }))).toBe(UNKNOWN);
+  });
+
+  it("names a known metric for people, and any other by its recorded name", async () => {
+    const metrics = await floorMetrics(SUB2);
+    const rows = rowsOf({ newMetric: metrics.nGoodChannels, constructor: metrics.nGoodChannels });
+    expect(rows).toHaveProperty("newMetric");
+    expect(Object.keys(rows)).toContain("constructor");
+    expect(rows.newMetric[2]).toBe("EEG channels the floor judged good.");
+  });
+
+  it("heads each row, and scrolls in a region the keyboard reaches", async () => {
+    const elements = [...walk(recordMetrics(await floorMetrics(SUB1))!)];
+    const rowHeads = elements.filter((e) => e.tag === "th" && e.attrs.scope === "row");
+    expect(rowHeads.map(textOf).slice(0, 2)).toEqual([
+      "Signal channels",
+      "Number of good channels",
+    ]);
+    expect(rowHeads.length).toBe(8);
+    const region = elements.find((e) => e.attrs.role === "region");
+    expect(region?.attrs.tabindex).toBe("0");
+    expect(region?.attrs["aria-label"]).toBe(PIPELINE_QUALITY_LABELS.metricsRegion);
+    // Other views' tables keep plain cells.
+    const plain = [...walk(textTable("t", ["a"], [["1"]]))];
+    expect(plain.some((e) => e.attrs.scope === "row")).toBe(false);
   });
 
   it("escapes the record's text and writes out characters that reorder it", async () => {
@@ -318,9 +394,11 @@ describe("a record's measurements", () => {
     const outcome = await fetchAdminRecord(ASK, { fetch: browserFetch });
     if (outcome.kind !== "ok") throw new Error(outcome.word);
     const rows = rowsOf(outcome.record.metrics);
-    expect(Object.keys(rows)).toEqual(Object.keys(outcome.record.metrics));
+    expect(Object.values(rows).map((r) => r[2])).toEqual(
+      Object.keys(outcome.record.metrics).map((n) => expect.stringContaining(`Recorded as ${n}.`)),
+    );
     // A fraction has its range beside it, never the bare word.
-    expect(rows.asrBurstFraction.slice(0, 2)).toEqual(["0.294025", "0 to 1"]);
+    expect(rows["Repaired data"].slice(0, 2)).toEqual(["0.294025", "0 to 1"]);
     expect(recordMetrics({})).toBeNull();
   });
 });
@@ -386,7 +464,7 @@ describe("the drill-down of a floor run, mounted", () => {
     );
     await drill.ready();
     expect(status.hidden).toBe(true);
-    expect(views.textContent).toContain("1 of 128 signal channels could not be judged.");
+    expect(views.textContent).toContain("the remaining 1 was not judged.");
     expect(views.textContent).toContain("87.7818\u00a0%");
     const last = views.children.at(-1) as Node;
     expect(last.dataset).toHaveProperty("qdNoViews");

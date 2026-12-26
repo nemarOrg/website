@@ -96,8 +96,12 @@ export const PIPELINE_QUALITY_LABELS = {
   metricDescription: "What it is",
   notMeasured: "not measured",
   noRange: "any",
-  channelsNotAssessed:
-    "The channels were not fully assessed, so the record gives no complete result for good channels.",
+  recordedAs: "Recorded as",
+  metricsRegion: "Table of the recording's measurements",
+  badChannelsNotRun:
+    "The channels were not fully assessed: the bad-channel check did not run, so the record gives no result for good channels.",
+  goodChannelsUnknown:
+    "The channels were not fully assessed: the record gives no complete result for good channels.",
   loading: "Loading the recording's quality views…",
   needsScript: "The quality views are drawn in the browser and need JavaScript.",
   noRecording: "There is no recording to draw.",

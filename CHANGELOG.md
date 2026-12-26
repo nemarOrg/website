@@ -17,7 +17,7 @@ The release pull request from `staging` to `main` moves those entries under the 
 
 - **The measurements of a run's recordings on the admin quality page**.
   The page shows the selected recording's metrics as a table for every recipe whose record holds any, with each stored value, its unit, its possible range and the record's description; a null value reads "not measured".
-  A recording whose good-channel count or share is null says that its channels were not fully assessed, and a recipe that declares no views, such as `nemar-floor`, says so instead of leaving the page empty.
+  A sentence says when the channels were not fully assessed, and for `nemar-floor` whether its bad-channel check ran and how many channels were rejected as flat; a recipe that declares no views, such as `nemar-floor`, says so instead of leaving the page empty.
 
 ### Changed
 

@@ -6,13 +6,17 @@
  *   measured", never 0. A `count` is printed with no unit word, a `fraction` with its range.
  * - Names, units and descriptions are the record's own text: the tree escapes them, and
  *   `displaySafeLine` writes out the characters that hide or reorder text.
- * - A null share or count of good channels, in a recording that is not known to have no signal
- *   channel, is said in words above the table (`channelsNotAssessed`): the floor gives neither when
- *   it could not judge every channel.
+ * - Channels the recipe did not fully assess are said in words above the table
+ *   (`channelsNotAssessed`). In `nemar-floor` a null number of good channels means the bad-channel
+ *   check did not run, and `nNotAssessedChannels` then counts the channels that passed the flat
+ *   check: the rest of the signal channels were rejected as flat. With a number of good channels, it
+ *   counts channels the check could not judge, and they lower the share of good channels
+ *   (nemar-process `pipeline.py` `judged_by`, `qc.py` `channel_counts`).
  */
 
 import { displaySafeLine } from "../mail-display";
 import { PIPELINE_QUALITY_LABELS as L } from "../pipeline-quality-labels";
+import { metricDisplayName } from "./metric-names";
 import { numberText } from "./read";
 import type { QualityRecord } from "./record";
 import { textTable } from "./render/figure";
@@ -48,18 +52,61 @@ function rangeText(metric: Metrics[string]): string {
   return L.noRange;
 }
 
+const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
+/** Whether `nemar-floor` itself recorded the metric (`nemar-ica` records the same names). */
+const isFloors = (metrics: Metrics, name: string): boolean =>
+  Object.hasOwn(metrics, name) &&
+  (metrics[name].recipe as { name?: unknown } | undefined)?.name === "nemar-floor";
+
+/** What became of the signal channels when the floor's bad-channel check did not run, or null when
+ *  the record's two counts do not say. */
+function withoutBadChannelCheck(metrics: Metrics): string | null {
+  const signal = storedValue(metrics, "nSignalChannels");
+  const left = storedValue(metrics, "nNotAssessedChannels");
+  const counted = ["nSignalChannels", "nNotAssessedChannels"].every((n) => isFloors(metrics, n));
+  if (!counted || !isCount(signal) || !isCount(left) || signal < left) return null;
+  // No channel was flat: a short recording or too few channels also keep the check from running.
+  if (signal === left) return `None of the ${signal} signal channels was judged good or bad.`;
+  const flat = `${signal - left} of ${signal} signal channels ${signal - left === 1 ? "was" : "were"} rejected as flat`;
+  if (left === 0) return `${flat}.`;
+  return `${flat}; the remaining ${left} ${left === 1 ? "was" : "were"} not judged.`;
+}
+
 /** The sentence for a recording whose channels were not all assessed, or null. */
 export function channelsNotAssessed(metrics: Metrics): string | null {
   const signal = storedValue(metrics, "nSignalChannels");
-  const unknown =
-    storedValue(metrics, "percentGoodChannels") === null ||
-    storedValue(metrics, "nGoodChannels") === null;
   // With no signal channel there was nothing to assess, and a null share is not a gap.
-  if (!unknown || signal === 0) return null;
+  if (signal === 0) return null;
+  const good = storedValue(metrics, "nGoodChannels");
+  const share = storedValue(metrics, "percentGoodChannels");
+  if (good === null && isFloors(metrics, "nGoodChannels")) {
+    const rest = withoutBadChannelCheck(metrics);
+    return rest === null ? L.badChannelsNotRun : `${L.badChannelsNotRun} ${rest}`;
+  }
+  if (good === null || share === null) return L.goodChannelsUnknown;
   const left = storedValue(metrics, "nNotAssessedChannels");
-  return left && signal
-    ? `${L.channelsNotAssessed} ${numberText(left)} of ${numberText(signal)} signal channels could not be judged.`
-    : L.channelsNotAssessed;
+  if (typeof good !== "number" || typeof left !== "number" || left <= 0) return null;
+  const channels =
+    typeof signal === "number"
+      ? `${numberText(left)} of ${numberText(signal)} signal channels`
+      : `${numberText(left)} signal ${left === 1 ? "channel" : "channels"}`;
+  const [was, count] = left === 1 ? ["was", "it counts"] : ["were", "they count"];
+  return `The channels were not fully assessed: ${channels} ${was} not judged, and ${count} against the share of good channels.`;
+}
+
+/** A metric's row: its display name, value, range and description. A metric with a display name
+ *  has its recorded name after the description, the bridge to the downloaded data. */
+function rowOf(name: string, metric: Metrics[string]): string[] {
+  const display = metricDisplayName(name);
+  const recorded = displaySafeLine(name);
+  const description = displaySafeLine(metric.description as string);
+  return [
+    display ?? recorded,
+    valueText(metric),
+    rangeText(metric),
+    display === null ? description : `${description} ${L.recordedAs} ${recorded}.`,
+  ];
 }
 
 /** The record's measurements, or null when it holds none. */
@@ -74,16 +121,18 @@ export function recordMetrics(metrics: Metrics): Element | null {
     gap !== null && h("p", { "data-qd-not-assessed": true }, gap),
     h(
       "div",
-      { class: "qv-data qd-metrics" },
+      {
+        class: "qv-data qd-metrics",
+        // A narrow page scrolls the table inside itself: reached and named for the keyboard.
+        role: "region",
+        "aria-label": L.metricsRegion,
+        tabindex: 0,
+      },
       textTable(
         L.metricsCaption,
         [L.metricName, L.metricValue, L.metricRange, L.metricDescription],
-        entries.map(([name, metric]) => [
-          displaySafeLine(name),
-          valueText(metric),
-          rangeText(metric),
-          displaySafeLine(metric.description as string),
-        ]),
+        entries.map(([name, metric]) => rowOf(name, metric)),
+        { rowHeaders: true },
       ),
     ),
   );

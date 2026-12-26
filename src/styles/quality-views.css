@@ -210,9 +210,22 @@
   overflow-wrap: normal;
   white-space: nowrap;
 }
+.qd-metrics tbody th {
+  font-weight: var(--fw-medium);
+}
+.qd-metrics:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
 .qd-metrics td:last-child {
   min-inline-size: 16rem;
   white-space: normal;
+}
+@media (max-width: 640px) {
+  .qd-metrics tbody th {
+    min-inline-size: 8rem;
+    white-space: normal;
+  }
 }
 .qv-downloads,
 .qv-notice {
