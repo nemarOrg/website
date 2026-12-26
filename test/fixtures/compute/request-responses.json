@@ -105,7 +105,7 @@
     "status": 503,
     "body": {
       "error": "terms_unpublished",
-      "message": "Compute access is not open yet: the compute terms are not published. Please check back later.",
+      "message": "Compute access is not open yet. You can already read the compute terms on the NEMAR documentation site.",
       "missing": []
     }
   },
